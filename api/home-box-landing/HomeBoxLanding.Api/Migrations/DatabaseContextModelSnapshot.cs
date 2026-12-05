@@ -113,6 +113,9 @@ namespace HomeBoxLanding.Api.Migrations
                     b.Property<string>("Name")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("NodeId")
+                        .HasColumnType("TEXT");
+
                     b.Property<double?>("Petrol_E10_Price")
                         .HasColumnType("REAL");
 
@@ -129,6 +132,9 @@ namespace HomeBoxLanding.Api.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Identifier");
+
+                    b.HasIndex("NodeId")
+                        .IsUnique();
 
                     b.ToTable("FuelPrices");
                 });
