@@ -4,6 +4,7 @@ import { LocationService } from '../../services/location-service/location.servic
 import { IFuelPrice } from '../../services/fuel-price-service/types/fuel-price.type';
 import { FuelPriceService } from '../../services/fuel-price-service/fuel-price.service';
 import { ILocationData } from '../../services/location-service/types/location-data.type';
+import { UserError } from '../../core/map-network-error';
 
 @Component({
     selector: 'fuel-prices',
@@ -23,6 +24,7 @@ export class FuelPricesComponent implements OnInit, OnDestroy {
     public fuelStations: WritableSignal<Array<IFuelPrice>> = signal<Array<IFuelPrice>>([]);
     public locationData: WritableSignal<ILocationData | null> = signal<ILocationData | null>(null);
     public isLoading: WritableSignal<boolean> = signal<boolean>(false);
+    public errorMessage: WritableSignal<string | null> = signal<string | null>(null);
 
     private readonly _locationService: LocationService;
     private readonly _fuelPriceService: FuelPriceService;
@@ -52,40 +54,66 @@ export class FuelPricesComponent implements OnInit, OnDestroy {
 
     public triggerFuelStationLookup(): void {
         this.isLoading.set(true);
+        this.errorMessage.set(null);
 
         this._fuelPriceService.getAroundLocation(this.locationData()!, this.locationRange, true)
             .pipe(takeUntil(this._destroy))
-            .subscribe((fuelStations) => {
-                this.isLoading.set(false);
-                this.showResults = true;
-                this.fuelStations.set(fuelStations);
+            .subscribe({
+                next: (fuelStations) => {
+                    this.isLoading.set(false);
+                    this.showResults = true;
+                    this.fuelStations.set(fuelStations);
+                },
+                error: (error: unknown) => this.handleLookupError(error)
             });
     }
 
     public handleMapClick(fuelStation: IFuelPrice): void {
-        const element = document.querySelector(`.${fuelStation.name}`);
-        element!.classList.add('highlight-station');
+        // Match on the station id rather than building a CSS selector from the name:
+        // names can contain spaces, apostrophes and other characters that aren't valid in a selector.
+        const element = Array.from(document.querySelectorAll<HTMLElement>('[data-station-id]'))
+            .find((candidate) => candidate.getAttribute('data-station-id') === `${fuelStation.identifier}`);
+
+        if (!element) {
+            return;
+        }
+
+        element.classList.add('highlight-station');
 
         setTimeout(() => {
-            element!.classList.remove('highlight-station');
+            element.classList.remove('highlight-station');
         }, 10000);
     }
 
     public refreshFuelPrices(): void {
         this.isLoading.set(true);
+        this.errorMessage.set(null);
 
         this._locationService.getCurrentLocation(true)
             .pipe(takeUntil(this._destroy))
-            .subscribe((response) => {
+            .subscribe(() => {
                 this._fuelPriceService.refreshCache(this.locationData()!, this.locationRange)
-                    .subscribe((fuelStations) => {
-                        this.isLoading.set(false);
-                        this.fuelStations.set(fuelStations);
+                    .pipe(takeUntil(this._destroy))
+                    .subscribe({
+                        next: (fuelStations) => {
+                            this.isLoading.set(false);
+                            this.fuelStations.set(fuelStations);
+                        },
+                        error: (error: unknown) => this.handleLookupError(error)
                     });
             });
     }
 
     public ngOnDestroy() {
         this._destroy.next();
+    }
+
+    private handleLookupError(error: unknown): void {
+        console.error('Failed to load fuel prices', error);
+        this.isLoading.set(false);
+        this.fuelStations.set([]);
+        this.errorMessage.set(error instanceof UserError
+            ? error.message
+            : 'Unable to load fuel prices. Please try again later.');
     }
 }
