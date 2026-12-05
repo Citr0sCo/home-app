@@ -86,6 +86,25 @@ namespace HomeBoxLanding.Api.Migrations
                     b.ToTable("Folders");
                 });
 
+            modelBuilder.Entity("HomeBoxLanding.Api.Features.FuelPricePoller.Types.FuelFinderSyncStateRecord", b =>
+                {
+                    b.Property<int>("Identifier")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastAttemptAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastFullRefreshAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastPriceUpdateAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Identifier");
+
+                    b.ToTable("FuelFinderSyncState");
+                });
+
             modelBuilder.Entity("HomeBoxLanding.Api.Features.FuelPricePoller.Types.FuelPriceRecord", b =>
                 {
                     b.Property<Guid>("Identifier")

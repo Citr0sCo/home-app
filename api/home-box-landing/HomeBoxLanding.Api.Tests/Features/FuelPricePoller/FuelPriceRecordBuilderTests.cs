@@ -80,6 +80,25 @@ public class FuelPriceRecordBuilderTests
         Assert.That(records[0].CreatedAt, Is.EqualTo(Now));
     }
 
+    [Test]
+    public void BuildPriceUpdates_KeepsFuelTypesThatAreNotInTheUpdate()
+    {
+        var updates = FuelPriceRecordBuilder.BuildPriceUpdates(new List<FuelDataResponse>
+        {
+            Prices("node-1", ("E10", 139.9, Now.AddMinutes(-30))),
+            Prices("node-1", ("B7", 149.9, Now.AddMinutes(-10))),
+            Prices("node-2"),
+            new() { NodeId = null! }
+        });
+
+        Assert.That(updates, Has.Count.EqualTo(1));
+        Assert.That(updates[0].NodeId, Is.EqualTo("node-1"));
+        Assert.That(updates[0].Petrol_E10_Price, Is.EqualTo(1.399));
+        Assert.That(updates[0].Diesel_B7_Price, Is.EqualTo(1.499));
+        Assert.That(updates[0].Petrol_E5_Price, Is.Null);
+        Assert.That(updates[0].UpdatedAt, Is.EqualTo(Now.AddMinutes(-10)));
+    }
+
     [TestCase(139.9, 1.399)]
     [TestCase(99.9, 0.999)]
     [TestCase(1.459, 1.459)]

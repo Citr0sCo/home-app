@@ -117,4 +117,71 @@ public class FuelPriceRepository
             throw;
         }
     }
+
+    /// <summary>
+    /// Applies an incremental price poll to stations already stored. Stations that are
+    /// not stored yet are skipped until the next full refresh adds them.
+    /// </summary>
+    public async Task<int> ApplyPriceUpdates(List<FuelPriceUpdate> updates, CancellationToken cancellationToken = default)
+    {
+        if (updates.Count == 0)
+            return 0;
+
+        await using var context = new DatabaseContext();
+
+        var nodeIds = updates.Select(x => x.NodeId).ToHashSet();
+        var recordsByNodeId = context.FuelPrices
+            .Where(x => x.NodeId != null && nodeIds.Contains(x.NodeId))
+            .ToDictionary(x => x.NodeId!);
+
+        var applied = 0;
+
+        foreach (var update in updates)
+        {
+            if (!recordsByNodeId.TryGetValue(update.NodeId, out var record))
+                continue;
+
+            record.Petrol_E5_Price = update.Petrol_E5_Price ?? record.Petrol_E5_Price;
+            record.Petrol_E10_Price = update.Petrol_E10_Price ?? record.Petrol_E10_Price;
+            record.Diesel_B7_Price = update.Diesel_B7_Price ?? record.Diesel_B7_Price;
+
+            if (update.UpdatedAt > record.UpdatedAt)
+                record.UpdatedAt = update.UpdatedAt;
+
+            applied++;
+        }
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return applied;
+    }
+
+    public FuelFinderSyncStateRecord GetSyncState()
+    {
+        using var context = new DatabaseContext();
+
+        return context.FuelFinderSyncState.FirstOrDefault(x => x.Identifier == FuelFinderSyncStateRecord.SingletonId)
+               ?? new FuelFinderSyncStateRecord();
+    }
+
+    public async Task SaveSyncState(FuelFinderSyncStateRecord state, CancellationToken cancellationToken = default)
+    {
+        await using var context = new DatabaseContext();
+
+        var existing = context.FuelFinderSyncState.FirstOrDefault(x => x.Identifier == FuelFinderSyncStateRecord.SingletonId);
+
+        if (existing == null)
+        {
+            state.Identifier = FuelFinderSyncStateRecord.SingletonId;
+            await context.FuelFinderSyncState.AddAsync(state, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            existing.LastAttemptAt = state.LastAttemptAt;
+            existing.LastFullRefreshAt = state.LastFullRefreshAt;
+            existing.LastPriceUpdateAt = state.LastPriceUpdateAt;
+        }
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
 }

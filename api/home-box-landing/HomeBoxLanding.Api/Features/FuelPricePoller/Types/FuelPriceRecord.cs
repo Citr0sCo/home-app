@@ -1,7 +1,9 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
 
 namespace HomeBoxLanding.Api.Features.FuelPricePoller.Types;
 
+[Index(nameof(NodeId), IsUnique = true)]
 public class FuelPriceRecord
 {
     [Key]
