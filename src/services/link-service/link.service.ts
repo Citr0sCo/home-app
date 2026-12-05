@@ -114,8 +114,8 @@ export class LinkService {
         return this._linkRepository.deleteLink(identifier);
     }
 
-    public recordLinkClick(identifier: string): Observable<void> {
-        return this._linkRepository.recordLinkClick(identifier);
+    public recordLinkClick(identifier: string): void {
+        this._linkRepository.recordLinkClick(identifier);
     }
 
     public recordLinkClickLocally(link: ILink): void {

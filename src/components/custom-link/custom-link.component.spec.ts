@@ -32,32 +32,46 @@ describe('CustomLinkComponent', () => {
         vi.unstubAllGlobals();
     });
 
-    it('waits for the backend to record a click before navigating', () => {
-        const identifier = 'a3e832d1-1507-4abc-aebc-9d9bf640f001';
-        const url = 'https://example.com';
-        const assign = vi.fn();
-        vi.stubGlobal('window', { location: { assign } });
-
+    const createComponent = (identifier: string, url: string): CustomLinkComponent => {
         const component = new CustomLinkComponent(
             linkService,
             TestBed.inject(PendingRequestCancellationService)
         );
         component.item = { identifier, url, lastClickedAt: null } as ILink;
-        const event = { preventDefault: vi.fn(), stopPropagation: vi.fn() } as unknown as MouseEvent;
+        return component;
+    };
+
+    it('records the click in the background without blocking navigation', () => {
+        const identifier = 'a3e832d1-1507-4abc-aebc-9d9bf640f001';
+        const fetchMock = vi.fn().mockReturnValue(new Promise(() => undefined));
+        vi.stubGlobal('fetch', fetchMock);
+        const cancelAll = vi.spyOn(TestBed.inject(PendingRequestCancellationService), 'cancelAll');
+
+        const component = createComponent(identifier, 'https://example.com');
+        const event = { button: 0, preventDefault: vi.fn(), stopPropagation: vi.fn() } as unknown as MouseEvent;
 
         component.recordClick(event);
 
-        const request = http.expectOne((testRequest) =>
-            testRequest.url.endsWith(`/api/links/${identifier}/click`)
-        );
-        expect(request.request.method).toBe('POST');
-        expect(event.preventDefault).toHaveBeenCalledOnce();
+        expect(event.preventDefault).not.toHaveBeenCalled();
         expect(event.stopPropagation).toHaveBeenCalledOnce();
-        expect(component.item.lastClickedAt).toEqual(expect.any(String));
-        expect(assign).not.toHaveBeenCalled();
+        expect(component.item!.lastClickedAt).toEqual(expect.any(String));
+        expect(fetchMock).toHaveBeenCalledWith(
+            expect.stringMatching(new RegExp(`/api/links/${identifier}/click$`)),
+            { method: 'POST', keepalive: true }
+        );
+        expect(cancelAll).toHaveBeenCalledOnce();
+    });
 
-        request.flush({ HasError: false });
+    it('keeps dashboard requests running when the link opens in a new tab', () => {
+        vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise(() => undefined)));
+        const cancelAll = vi.spyOn(TestBed.inject(PendingRequestCancellationService), 'cancelAll');
 
-        expect(assign).toHaveBeenCalledWith(url);
+        const component = createComponent('a3e832d1-1507-4abc-aebc-9d9bf640f001', 'https://example.com');
+        const event = { button: 0, metaKey: true, preventDefault: vi.fn(), stopPropagation: vi.fn() } as unknown as MouseEvent;
+
+        component.recordClick(event);
+
+        expect(event.preventDefault).not.toHaveBeenCalled();
+        expect(cancelAll).not.toHaveBeenCalled();
     });
 });

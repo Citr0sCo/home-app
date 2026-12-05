@@ -84,26 +84,16 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
             return;
         }
 
-        event.preventDefault();
+        // Let the browser follow the href natively (so Ctrl/Cmd/middle-click
+        // still open a new tab) and record the click in the background.
         event.stopPropagation();
         this._linkService.recordLinkClickLocally(link);
-        this._pendingRequestCancellationService.cancelAll();
-        let navigated = false;
-        const navigate = (): void => {
-            if (navigated) {
-                return;
-            }
+        this._linkService.recordLinkClick(link.identifier);
 
-            navigated = true;
-            clearTimeout(timeoutId);
-            window.location.assign(link.url);
-        };
-        const timeoutId = setTimeout(navigate, 2000);
-
-        this._linkService.recordLinkClick(link.identifier).subscribe({
-            complete: navigate,
-            error: navigate
-        });
+        const opensInCurrentTab = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+        if (opensInCurrentTab) {
+            this._pendingRequestCancellationService.cancelAll();
+        }
     }
 
     public getLastClickedStatus(): 'never' | 'recent' | 'week' | 'month' {
