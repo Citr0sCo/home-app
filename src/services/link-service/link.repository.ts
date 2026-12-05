@@ -82,12 +82,13 @@ export class LinkRepository {
             );
     }
 
-    public recordLinkClick(identifier: string): Observable<void> {
-        return this._httpClient.post(`${environment.apiBaseUrl}/api/links/${identifier}/click`, {})
-            .pipe(
-                mapNetworkError(),
-                map(() => undefined)
-            );
+    /**
+     * Fire-and-forget: uses a keepalive fetch so the request survives the page
+     * navigating away, letting the caller redirect without waiting for it.
+     */
+    public recordLinkClick(identifier: string): void {
+        fetch(`${environment.apiBaseUrl}/api/links/${identifier}/click`, { method: 'POST', keepalive: true })
+            .catch(() => undefined);
     }
 
     public deleteLink(identifier: string): Observable<any> {
