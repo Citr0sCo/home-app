@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-fe:
+  install-fe:
     runs-on: self-hosted
     container:
       image: node:22
@@ -30,8 +30,49 @@ jobs:
         id: yarn-cache
         run: echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
 
-      - name: Cache yarn packages
-        uses: actions/cache@v5
+      - name: Check for yarn cache
+        id: lookup
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ steps.yarn-cache.outputs.dir }}
+          key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
+          lookup-only: true
+
+      - name: Restore closest yarn cache
+        if: steps.lookup.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ steps.yarn-cache.outputs.dir }}
+          key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-
+
+      - name: Download dependencies
+        if: steps.lookup.outputs.cache-hit != 'true'
+        run: yarn --frozen-lockfile --prefer-offline --network-timeout 600000
+
+      - name: Save yarn cache
+        if: steps.lookup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ steps.yarn-cache.outputs.dir }}
+          key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
+
+  build-fe:
+    needs: install-fe
+    runs-on: self-hosted
+    container:
+      image: node:22
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Get yarn cache directory
+        id: yarn-cache
+        run: echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore yarn packages
+        uses: actions/cache/restore@v5
         with:
           path: ${{ steps.yarn-cache.outputs.dir }}
           key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
@@ -45,6 +86,7 @@ jobs:
         run: npm run build
 
   test-fe:
+    needs: install-fe
     runs-on: self-hosted
     container:
       image: node:22
@@ -56,8 +98,8 @@ jobs:
         id: yarn-cache
         run: echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
 
-      - name: Cache yarn packages
-        uses: actions/cache@v5
+      - name: Restore yarn packages
+        uses: actions/cache/restore@v5
         with:
           path: ${{ steps.yarn-cache.outputs.dir }}
           key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
@@ -89,6 +131,7 @@ jobs:
 
 
   lint-fe:
+    needs: install-fe
     runs-on: self-hosted
     container:
       image: node:22
@@ -100,8 +143,8 @@ jobs:
         id: yarn-cache
         run: echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
 
-      - name: Cache yarn packages
-        uses: actions/cache@v5
+      - name: Restore yarn packages
+        uses: actions/cache/restore@v5
         with:
           path: ${{ steps.yarn-cache.outputs.dir }}
           key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
