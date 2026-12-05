@@ -1,7 +1,8 @@
-import { Component, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
+import { Component, computed, OnDestroy, OnInit, Signal, signal, WritableSignal } from '@angular/core';
 import { Subject, takeUntil } from 'rxjs';
 import { ConfigsService } from '../../services/configs-service/configs.service';
 import { ISetting } from '../../services/configs-service/types/setting.type';
+import { groupSettingsByApp, ISettingGroup } from '../../services/configs-service/setting-groups';
 
 @Component({
     selector: 'settings-page',
@@ -17,6 +18,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
     public hasError: WritableSignal<boolean> = signal<boolean>(false);
     public isSaved: WritableSignal<boolean> = signal<boolean>(false);
     public visibleSecrets: WritableSignal<Set<string>> = signal<Set<string>>(new Set<string>());
+    public groups: Signal<Array<ISettingGroup>> = computed(() => groupSettingsByApp(this.settings()));
 
     private readonly _configsService: ConfigsService;
     private readonly _destroy: Subject<void> = new Subject();
@@ -75,6 +77,10 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
             visibleSecrets.add(key);
         }
         this.visibleSecrets.set(visibleSecrets);
+    }
+
+    public scrollToGroup(groupId: string): void {
+        document.getElementById(`settings-group-${groupId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     public isSecretVisible(key: string): boolean {
