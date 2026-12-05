@@ -68,7 +68,6 @@ import {
 import { UptimeKumaService } from '../services/uptime-kuma-service/uptime-kuma.service';
 import { UptimeKumaRepository } from '../services/uptime-kuma-service/uptime-kuma-repository';
 import { WidgetSkeletonComponent } from '../components/widget-skeleton/widget-skeleton.component';
-import { ServerStatsPageComponent } from '../pages/server-stats-page/server-stats-page.component';
 import { SettingsPageComponent } from '../pages/settings-page/settings-page.component';
 import { QBitTorrentDetailsComponent } from '../components/custom-link/custom-details/qbittorrent-details/qbittorrent-details.component';
 import { QBitTorrentService } from '../services/qbittorrent-service/qbittorrent.service';
@@ -76,14 +75,12 @@ import { QBitTorrentRepository } from '../services/qbittorrent-service/qbittorre
 import { TautulliDetailsComponent } from '../components/custom-link/custom-details/tautulli-details/tautulli-details.component';
 import { TautulliService } from '../services/tautulli-service/tautulli.service';
 import { TautulliRepository } from '../services/tautulli-service/tautulli.repository';
-import { HealthCheckHistoryRepository } from '../services/health-check-service/health-check-history.repository';
 
 @NgModule({
     declarations: [
         AppComponent,
         HomePageComponent,
         FuelPricesPageComponent,
-        ServerStatsPageComponent,
         SettingsPageComponent,
         UrlHealthCheckerComponent,
         CustomLinkComponent,
@@ -166,7 +163,6 @@ import { HealthCheckHistoryRepository } from '../services/health-check-service/h
         QBitTorrentRepository,
         TautulliService,
         TautulliRepository,
-        HealthCheckHistoryRepository,
         provideHttpClient(withInterceptors([pendingRequestCancellationInterceptor]))
     ]
 })

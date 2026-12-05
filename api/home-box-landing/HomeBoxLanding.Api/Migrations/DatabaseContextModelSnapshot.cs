@@ -254,43 +254,6 @@ namespace HomeBoxLanding.Api.Migrations
                     b.ToTable("Settings");
                 });
 
-            modelBuilder.Entity("HomeBoxLanding.Api.Features.Stats.Types.ServerStatsHistoryRecord", b =>
-                {
-                    b.Property<Guid>("Identifier")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<double>("CpuPercentage")
-                        .HasColumnType("REAL");
-
-                    b.Property<double>("DiskPercentage")
-                        .HasColumnType("REAL");
-
-                    b.Property<double>("DiskTotal")
-                        .HasColumnType("REAL");
-
-                    b.Property<double>("DiskUsed")
-                        .HasColumnType("REAL");
-
-                    b.Property<double>("MemoryPercentage")
-                        .HasColumnType("REAL");
-
-                    b.Property<double>("MemoryTotal")
-                        .HasColumnType("REAL");
-
-                    b.Property<double>("MemoryUsed")
-                        .HasColumnType("REAL");
-
-                    b.Property<DateTime>("RecordedAt")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Identifier");
-
-                    b.HasIndex("RecordedAt");
-
-                    b.ToTable("ServerStatsHistory");
-                });
-
             modelBuilder.Entity("HomeBoxLanding.Api.Features.Folders.Types.FolderRecord", b =>
                 {
                     b.HasOne("HomeBoxLanding.Api.Features.Columns.Types.ColumnRecord", "Column")

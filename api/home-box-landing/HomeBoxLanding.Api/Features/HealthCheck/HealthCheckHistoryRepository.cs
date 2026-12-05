@@ -8,7 +8,6 @@ public interface IHealthCheckHistoryRepository
 {
     Task SaveAsync(HealthCheckHistoryRecord record, CancellationToken cancellationToken = default);
     Task<HealthCheckHistoryRecord?> GetLatestAsync(Guid linkIdentifier, CancellationToken cancellationToken = default);
-    Task<List<HealthCheckHistoryRecord>> GetSinceAsync(DateTime since, CancellationToken cancellationToken = default);
     Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken cancellationToken = default);
 }
 
@@ -31,19 +30,6 @@ public class HealthCheckHistoryRepository : IHealthCheckHistoryRepository
             .Where(record => record.LinkIdentifier == linkIdentifier)
             .OrderByDescending(record => record.RecordedAt)
             .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    public async Task<List<HealthCheckHistoryRecord>> GetSinceAsync(
-        DateTime since,
-        CancellationToken cancellationToken = default)
-    {
-        await using var context = new DatabaseContext();
-        return await context.HealthCheckHistory
-            .AsNoTracking()
-            .Where(record => record.RecordedAt >= since)
-            .OrderBy(record => record.RecordedAt)
-            .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }
 

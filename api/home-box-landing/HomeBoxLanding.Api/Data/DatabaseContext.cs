@@ -5,7 +5,6 @@ using HomeBoxLanding.Api.Features.FuelPricePoller.Types;
 using HomeBoxLanding.Api.Features.HealthCheck.Types;
 using HomeBoxLanding.Api.Features.Links.Types;
 using HomeBoxLanding.Api.Features.Notepad.Types;
-using HomeBoxLanding.Api.Features.Stats.Types;
 using HomeBoxLanding.Api.Features.Settings.Types;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,7 +27,6 @@ public class DatabaseContext : DbContext
     public DbSet<FuelPriceRecord> FuelPrices { get; set; }
     public DbSet<DockerBuildRecord> DockerBuilds { get; set; }
     public DbSet<NotepadRecord> Notepads { get; set; }
-    public DbSet<ServerStatsHistoryRecord> ServerStatsHistory { get; set; }
     public DbSet<HealthCheckHistoryRecord> HealthCheckHistory { get; set; }
     public DbSet<SettingRecord> Settings { get; set; }
 
@@ -40,9 +38,6 @@ public class DatabaseContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<ServerStatsHistoryRecord>()
-            .HasIndex(record => record.RecordedAt);
-
         modelBuilder.Entity<HealthCheckHistoryRecord>()
             .HasIndex(record => record.RecordedAt);
 
