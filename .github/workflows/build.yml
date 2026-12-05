@@ -26,18 +26,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Cache node modules
+      - name: Get yarn cache directory
+        id: yarn-cache
+        run: echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache yarn packages
         uses: actions/cache@v5
         with:
-          path: |
-            ~/.cache/yarn
-            node_modules
-          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
+          path: ${{ steps.yarn-cache.outputs.dir }}
+          key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
           restore-keys: |
             ${{ runner.os }}-yarn-
 
       - name: Install dependencies
-        run: yarn --frozen-lockfile --prefer-offline
+        run: yarn --frozen-lockfile --prefer-offline --network-timeout 600000
 
       - name: Build frontend
         run: npm run build
@@ -50,8 +52,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Get yarn cache directory
+        id: yarn-cache
+        run: echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache yarn packages
+        uses: actions/cache@v5
+        with:
+          path: ${{ steps.yarn-cache.outputs.dir }}
+          key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-
+
       - name: Install dependencies
-        run: yarn --frozen-lockfile --prefer-offline
+        run: yarn --frozen-lockfile --prefer-offline --network-timeout 600000
 
       - name: Test FE
         run: npm run test-ci
@@ -82,8 +96,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Get yarn cache directory
+        id: yarn-cache
+        run: echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache yarn packages
+        uses: actions/cache@v5
+        with:
+          path: ${{ steps.yarn-cache.outputs.dir }}
+          key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-
+
       - name: Install dependencies
-        run: yarn --frozen-lockfile --prefer-offline
+        run: yarn --frozen-lockfile --prefer-offline --network-timeout 600000
 
       - name: Lint FE
         run: npm run lint
