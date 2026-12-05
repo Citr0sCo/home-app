@@ -11,10 +11,21 @@
 }
 
 .eyebrow { color: $info-color; text-transform: uppercase; letter-spacing: .16em; font-size: .65rem; font-weight: 700; }
+.settings-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+.settings-nav__item { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 999px; background: rgba(255, 255, 255, .04); color: rgba(255, 255, 255, .75); font-size: .72rem; cursor: pointer; }
+.settings-nav__item:hover { border-color: rgba(255, 255, 255, .25); color: #fff; }
+.settings-nav__item i { color: $info-color; }
+.settings-nav__count { color: rgba(255, 255, 255, .35); font-size: .62rem; }
+.settings-nav__count--complete { color: $success-color; }
+.settings-group { margin-bottom: 32px; scroll-margin-top: 16px; }
+.settings-group__header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.settings-group__header h2 { margin: 0; font-size: 1.05rem; }
+.settings-group__header h2 i { margin-right: 6px; color: $info-color; }
+.settings-group__count { color: rgba(255, 255, 255, .4); font-size: .65rem; text-transform: uppercase; letter-spacing: .08em; }
 .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .setting-card { padding: 18px; border: 1px solid rgba(255, 255, 255, .08); border-radius: $border-radius; background: rgba(255, 255, 255, 0.05); box-shadow: var(--box-shadow); }
 .setting-card__header { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
-.setting-card h2 { margin: 0 0 6px; font-size: .95rem; }
+.setting-card h3 { margin: 0 0 6px; font-size: .95rem; }
 .setting-card p { margin: 0; color: rgba(255, 255, 255, .4); font-size: .72rem; line-height: 1.5; }
 .setting-card__state { flex: 0 0 auto; color: $success-color; font-size: .62rem; text-transform: uppercase; letter-spacing: .08em; }
 .setting-card__state--empty { color: rgba(255, 255, 255, .35); }
@@ -30,6 +41,7 @@
     .settings-page__intro { align-items: stretch; flex-direction: column; }
     .settings-page__intro .btn { width: 100%; }
     .settings-grid { grid-template-columns: 1fr; }
+    .settings-group__header { flex-wrap: wrap; gap: 4px 16px; }
     .setting-card__header { display: block; }
     .setting-card__state { display: inline-block; margin-top: 12px; }
 }
