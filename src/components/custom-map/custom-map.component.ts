@@ -1,6 +1,8 @@
 import { ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { IFuelPrice } from '../../services/fuel-price-service/types/fuel-price.type';
 import { ConfigsService } from '../../services/configs-service/configs.service';
+import { from, map, switchMap } from 'rxjs';
+import { loadMapbox } from '../../core/load-mapbox';
 
 @Component({
     selector: 'custom-map',
@@ -36,32 +38,31 @@ export class CustomMapComponent implements OnInit {
     public ngOnInit(): void {
 
         this._configsService.getAllConfigs()
-            .subscribe((configs) => {
-                // @ts-ignore
+            .pipe(switchMap((configs) => from(loadMapbox()).pipe(
+                map((mapboxgl) => ({ configs, mapboxgl }))
+            )))
+            .subscribe(({ configs, mapboxgl }) => {
                 mapboxgl.accessToken = configs.mapsApiKey;
 
-                // @ts-ignore
-                const map = new mapboxgl.Map({
+                const mapInstance = new mapboxgl.Map({
                     container: 'map',
                     style: 'mapbox://styles/mapbox/streets-v12',
                     center: [this.longitude, this.latitude],
                     zoom: 11
                 });
 
-                // @ts-ignore
                 const userLocation = new mapboxgl.Marker({ color: 'red' })
                     .setLngLat([this.longitude, this.latitude])
-                    .addTo(map);
+                    .addTo(mapInstance);
 
                 userLocation.getElement().addEventListener('click', () => {
                     alert('Your location');
                 });
 
                 for (const fuelStation of this.fuelStations) {
-                    // @ts-ignore
                     const fuelStationLocation = new mapboxgl.Marker({ color: fuelStation.colour })
                         .setLngLat([fuelStation.longitude, fuelStation.latitude])
-                        .addTo(map);
+                        .addTo(mapInstance);
 
                     fuelStationLocation.getElement().addEventListener('click', () => {
                         this.handlePinClick(fuelStation);
