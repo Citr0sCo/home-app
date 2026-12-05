@@ -6,6 +6,8 @@ public class FuelPriceRecord
 {
     [Key]
     public Guid Identifier { get; set; }
+    // The Fuel Finder station id; trading names are not unique.
+    public string? NodeId { get; set; }
     public string? Name { get; set; }
     public string? Address { get; set; }
     public string? Postcode { get; set; }
