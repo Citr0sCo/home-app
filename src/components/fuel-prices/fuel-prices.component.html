@@ -11,6 +11,10 @@
     </div>
   </div>
 
+  @if (errorMessage() && !isLoading()) {
+    <div class="fuel-prices--error">{{ errorMessage() }}</div>
+  }
+
   @if (locationData() && fuelStations().length > 0 && !isLoading()) {
     <div class="expandable-container">
       <div class="header" (click)="showResults = !showResults" [ngClass]="{'header--expanded': showResults}">
@@ -41,7 +45,7 @@
             }
             @for (fuelStation of fuelStations(); track fuelStation; let i = $index) {
               <div class="col-md-2">
-                <div class="fuel-prices--result {{ fuelStation.name }}">
+                <div class="fuel-prices--result" [attr.data-station-id]="fuelStation.identifier">
                   <div class="index-indicator text-highlight">#{{ i + 1 }}</div>
                   <div class="fuel-prices--result--price-wrapper">
                     <div class="fuel-prices--result--price-description">

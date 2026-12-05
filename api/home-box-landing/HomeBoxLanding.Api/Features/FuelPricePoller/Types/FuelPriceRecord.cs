@@ -1,11 +1,15 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
 
 namespace HomeBoxLanding.Api.Features.FuelPricePoller.Types;
 
+[Index(nameof(NodeId), IsUnique = true)]
 public class FuelPriceRecord
 {
     [Key]
     public Guid Identifier { get; set; }
+    // The Fuel Finder station id; trading names are not unique.
+    public string? NodeId { get; set; }
     public string? Name { get; set; }
     public string? Address { get; set; }
     public string? Postcode { get; set; }

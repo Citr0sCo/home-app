@@ -1,7 +1,5 @@
-﻿using System.Globalization;
-using HomeBoxLanding.Api.Data;
+﻿using HomeBoxLanding.Api.Data;
 using HomeBoxLanding.Api.Features.FuelPricePoller.Types;
-using Newtonsoft.Json;
 
 namespace HomeBoxLanding.Api.Features.FuelPricePoller;
 
@@ -48,117 +46,142 @@ public class FuelPriceRepository
         }
     }
     
-    public async Task SaveFuelPricesFor(List<FuelStationsResponse> stations, List<FuelDataResponse> prices)
+    /// <summary>
+    /// Replaces the stored prices with a complete Fuel Finder snapshot: stations are
+    /// matched on node id, and rows for stations no longer in the feed (closed
+    /// stations, or rows from the retailer feeds used before Fuel Finder) are removed.
+    /// Only call this with the full station list, never with a partial download.
+    /// </summary>
+    public async Task SaveFuelPrices(List<FuelPriceRecord> records, CancellationToken cancellationToken = default)
     {
-        var records = ParseDataBasedOnProvider(stations, prices);
+        await using var context = new DatabaseContext();
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
-        await using (var context = new DatabaseContext())
-        await using (var transaction = await context.Database.BeginTransactionAsync())
+        try
         {
-            try
+            var existingRecords = context.FuelPrices.ToList();
+            var existingByNodeId = existingRecords
+                .Where(x => x.NodeId != null)
+                .GroupBy(x => x.NodeId!)
+                .ToDictionary(x => x.Key, x => x.First());
+
+            var incomingNodeIds = new HashSet<string>();
+
+            foreach (var record in records)
             {
-                foreach (var record in records)
+                if (record.NodeId == null || !incomingNodeIds.Add(record.NodeId))
+                    continue;
+
+                if (!existingByNodeId.TryGetValue(record.NodeId, out var existingRecord))
                 {
-                    var existingRecord = context.FuelPrices.FirstOrDefault(x => x.Name == record.Name);
-                    
-                    if(existingRecord == null)
-                        await context.AddAsync(record).ConfigureAwait(false);
-                    else
-                    {
-                        existingRecord.Address = record.Address;
-                        existingRecord.Postcode = record.Postcode;
-                        existingRecord.Provider = record.Provider;
-                        existingRecord.Brand = record.Brand;
-                        existingRecord.Latitude = record.Latitude;
-                        existingRecord.Longitude = record.Longitude;
-                        existingRecord.Petrol_E5_Price = record.Petrol_E5_Price;
-                        existingRecord.Petrol_E10_Price = record.Petrol_E10_Price;
-                        existingRecord.Diesel_B7_Price = record.Diesel_B7_Price;
-                        existingRecord.UpdatedAt = record.UpdatedAt;
-                    }
+                    await context.AddAsync(record, cancellationToken).ConfigureAwait(false);
+                    continue;
                 }
 
-                await context.SaveChangesAsync().ConfigureAwait(false);
-                await transaction.CommitAsync().ConfigureAwait(false);
+                existingRecord.Name = record.Name;
+                existingRecord.Address = record.Address;
+                existingRecord.Postcode = record.Postcode;
+                existingRecord.Provider = record.Provider;
+                existingRecord.Brand = record.Brand;
+                existingRecord.Latitude = record.Latitude;
+                existingRecord.Longitude = record.Longitude;
+                existingRecord.Petrol_E5_Price = record.Petrol_E5_Price;
+                existingRecord.Petrol_E10_Price = record.Petrol_E10_Price;
+                existingRecord.Diesel_B7_Price = record.Diesel_B7_Price;
+                existingRecord.UpdatedAt = record.UpdatedAt;
             }
-            catch (Exception exception)
-            {
-                await transaction.RollbackAsync().ConfigureAwait(false);
-                Console.WriteLine(exception);
-            }
-        }
-    }
 
-    private List<FuelPriceRecord> ParseDataBasedOnProvider(List<FuelStationsResponse> stations, List<FuelDataResponse> prices)
-    {
-        var records = new List<FuelPriceRecord>();
-        
-        foreach (var price in prices)
+            // A snapshot far smaller than what is stored is more likely a broken
+            // download than half the country's forecourts closing: keep the rows.
+            var looksIncomplete = incomingNodeIds.Count < existingByNodeId.Count / 2;
+
+            var staleRecords = existingRecords
+                .Where(x => x.NodeId == null
+                            || (!looksIncomplete && !incomingNodeIds.Contains(x.NodeId))
+                            || existingByNodeId[x.NodeId] != x)
+                .ToList();
+
+            if (looksIncomplete)
+                Console.WriteLine($"Fuel Finder returned {incomingNodeIds.Count} stations but {existingByNodeId.Count} are stored; not removing missing stations.");
+
+            context.FuelPrices.RemoveRange(staleRecords);
+
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+            Console.WriteLine($"Saved {incomingNodeIds.Count} fuel stations, removed {staleRecords.Count} stale records.");
+        }
+        catch
         {
-            var station = stations.FirstOrDefault(x => x.NodeId == price.NodeId);
-
-            var e5Price = price.FuelPrices.FirstOrDefault(x => x.FuelType.StartsWith("E5"))?.Price;
-            var e10Price = price.FuelPrices.FirstOrDefault(x => x.FuelType.StartsWith("E10"))?.Price;
-            var b7Price = price.FuelPrices.FirstOrDefault(x => x.FuelType.StartsWith("B7"))?.Price;
-            
-            records.Add(new FuelPriceRecord
-            {
-                Identifier = Guid.NewGuid(),
-                Name = station?.TradingName,
-                Address = station?.Location.AddressLine1,
-                Postcode = station?.Location.Postcode,
-                Provider = ParseProviderName(station?.BrandName ?? ""),
-                Brand = station?.BrandName,
-                Latitude = station?.Location?.Latitude ?? 0,
-                Longitude = station?.Location?.Longitude ?? 0,
-                Petrol_E5_Price = Math.Round((e5Price > 100 ? e5Price / 100 : e5Price) ?? 0, 3),
-                Petrol_E10_Price = Math.Round((e10Price > 100 ? e10Price / 100 : e10Price) ?? 0, 3),
-                Diesel_B7_Price = Math.Round((b7Price > 100 ? b7Price / 100 : b7Price) ?? 0, 3),
-                UpdatedAt = price!.FuelPrices.FirstOrDefault()?.PriceLastUpdated ?? DateTime.UtcNow,
-                CreatedAt = DateTime.UtcNow
-            });
+            await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
         }
-
-        return records;
     }
 
-    private FuelProvider ParseProviderName(string brandName)
+    /// <summary>
+    /// Applies an incremental price poll to stations already stored. Stations that are
+    /// not stored yet are skipped until the next full refresh adds them.
+    /// </summary>
+    public async Task<int> ApplyPriceUpdates(List<FuelPriceUpdate> updates, CancellationToken cancellationToken = default)
     {
-        var parsedBrandName = brandName!.Trim().ToUpper();
-        
-        if(parsedBrandName.StartsWith("TESCO"))
-            return FuelProvider.Tesco;
-        
-        if(parsedBrandName.StartsWith("ASDA"))
-            return FuelProvider.Asda;
-        
-        if(parsedBrandName.StartsWith("APPLEGREEN"))
-            return FuelProvider.Applegreen;
-        
-        if(parsedBrandName.StartsWith("BP"))
-            return FuelProvider.BP;
-        
-        if(parsedBrandName.StartsWith("ESSO"))
-            return FuelProvider.Esso;
-        
-        if(parsedBrandName.StartsWith("MORRISONS"))
-            return FuelProvider.Morrisons;
-        
-        if(parsedBrandName.StartsWith("SAINSBURY"))
-            return FuelProvider.Sainsburys;
-        
-        if(parsedBrandName.StartsWith("SHELL"))
-            return FuelProvider.Shell;
-        
-        if(parsedBrandName.StartsWith("TEXACO"))
-            return FuelProvider.Texaco;
-        
-        if(parsedBrandName.StartsWith("TOTAL"))
-            return FuelProvider.Total;
-        
-        if(parsedBrandName.StartsWith("GULF"))
-            return FuelProvider.Gulf;
-        
-        return FuelProvider.Unknown;
+        if (updates.Count == 0)
+            return 0;
+
+        await using var context = new DatabaseContext();
+
+        var nodeIds = updates.Select(x => x.NodeId).ToHashSet();
+        var recordsByNodeId = context.FuelPrices
+            .Where(x => x.NodeId != null && nodeIds.Contains(x.NodeId))
+            .ToDictionary(x => x.NodeId!);
+
+        var applied = 0;
+
+        foreach (var update in updates)
+        {
+            if (!recordsByNodeId.TryGetValue(update.NodeId, out var record))
+                continue;
+
+            record.Petrol_E5_Price = update.Petrol_E5_Price ?? record.Petrol_E5_Price;
+            record.Petrol_E10_Price = update.Petrol_E10_Price ?? record.Petrol_E10_Price;
+            record.Diesel_B7_Price = update.Diesel_B7_Price ?? record.Diesel_B7_Price;
+
+            if (update.UpdatedAt > record.UpdatedAt)
+                record.UpdatedAt = update.UpdatedAt;
+
+            applied++;
+        }
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return applied;
+    }
+
+    public FuelFinderSyncStateRecord GetSyncState()
+    {
+        using var context = new DatabaseContext();
+
+        return context.FuelFinderSyncState.FirstOrDefault(x => x.Identifier == FuelFinderSyncStateRecord.SingletonId)
+               ?? new FuelFinderSyncStateRecord();
+    }
+
+    public async Task SaveSyncState(FuelFinderSyncStateRecord state, CancellationToken cancellationToken = default)
+    {
+        await using var context = new DatabaseContext();
+
+        var existing = context.FuelFinderSyncState.FirstOrDefault(x => x.Identifier == FuelFinderSyncStateRecord.SingletonId);
+
+        if (existing == null)
+        {
+            state.Identifier = FuelFinderSyncStateRecord.SingletonId;
+            await context.FuelFinderSyncState.AddAsync(state, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            existing.LastAttemptAt = state.LastAttemptAt;
+            existing.LastFullRefreshAt = state.LastFullRefreshAt;
+            existing.LastPriceUpdateAt = state.LastPriceUpdateAt;
+        }
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 }
