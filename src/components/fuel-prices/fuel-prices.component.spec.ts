@@ -70,6 +70,17 @@ describe('FuelPricesComponent', () => {
         expect(component.errorMessage()).toBeNull();
     });
 
+    it('says so when no stations are within range instead of rendering nothing', () => {
+        fuelPriceService.getAroundLocation.mockReturnValue(of([]));
+
+        createComponent();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('.fuel-prices--empty')?.textContent)
+            .toContain('No fuel stations found within 5km');
+        expect(fixture.nativeElement.querySelector('.fuel-prices--error')).toBeNull();
+    });
+
     it('highlights the clicked station even when its name is not a valid CSS selector', () => {
         vi.useFakeTimers();
         const station = (identifier: string, name: string): IFuelPrice => ({

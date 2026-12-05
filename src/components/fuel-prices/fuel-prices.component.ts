@@ -25,6 +25,7 @@ export class FuelPricesComponent implements OnInit, OnDestroy {
     public locationData: WritableSignal<ILocationData | null> = signal<ILocationData | null>(null);
     public isLoading: WritableSignal<boolean> = signal<boolean>(false);
     public errorMessage: WritableSignal<string | null> = signal<string | null>(null);
+    public hasSearched: WritableSignal<boolean> = signal<boolean>(false);
 
     private readonly _locationService: LocationService;
     private readonly _fuelPriceService: FuelPriceService;
@@ -61,6 +62,7 @@ export class FuelPricesComponent implements OnInit, OnDestroy {
             .subscribe({
                 next: (fuelStations) => {
                     this.isLoading.set(false);
+                    this.hasSearched.set(true);
                     this.showResults = true;
                     this.fuelStations.set(fuelStations);
                 },
@@ -97,6 +99,7 @@ export class FuelPricesComponent implements OnInit, OnDestroy {
                     .subscribe({
                         next: (fuelStations) => {
                             this.isLoading.set(false);
+                            this.hasSearched.set(true);
                             this.fuelStations.set(fuelStations);
                         },
                         error: (error: unknown) => this.handleLookupError(error)
