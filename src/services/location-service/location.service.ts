@@ -8,8 +8,34 @@ export const DEFAULT_LOCATION = { latitude: 53.0033, longitude: -2.1827 };
 
 const GEOLOCATION_TIMEOUT_MS = 10_000;
 
+// Older builds stored this default, with the longitude sign flipped, as if it were a real position.
+// It points into the North Sea, so every lookup near it comes back empty.
+const LEGACY_DEFAULT_LOCATION = { latitude: 53.0033, longitude: 2.1827 };
+
 @Injectable()
 export class LocationService {
+
+    private static readStoredLocation(): ILocationData | null {
+        const stored = localStorage.getItem('cachedLocation');
+
+        if (!stored) {
+            return null;
+        }
+
+        try {
+            const location = JSON.parse(stored) as ILocationData;
+
+            if (location.latitude === LEGACY_DEFAULT_LOCATION.latitude && location.longitude === LEGACY_DEFAULT_LOCATION.longitude) {
+                localStorage.removeItem('cachedLocation');
+                return null;
+            }
+
+            return location;
+        } catch {
+            localStorage.removeItem('cachedLocation');
+            return null;
+        }
+    }
 
     private _cachedLocation: ILocationData | null = null;
 
@@ -19,8 +45,8 @@ export class LocationService {
      */
     public getLocation(): Observable<ILocationData> {
 
-        if (this._cachedLocation === null && localStorage.getItem('cachedLocation')) {
-            this._cachedLocation = JSON.parse(`${localStorage.getItem('cachedLocation')}`);
+        if (this._cachedLocation === null) {
+            this._cachedLocation = LocationService.readStoredLocation();
         }
 
         return this.getCurrentLocation();

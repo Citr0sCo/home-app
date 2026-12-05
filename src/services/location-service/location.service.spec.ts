@@ -103,6 +103,20 @@ describe('LocationService', () => {
         expect(getCurrentPosition).not.toHaveBeenCalled();
     });
 
+    it('discards the wrongly signed default stored by older builds', () => {
+        localStorage.setItem('cachedLocation', JSON.stringify({ latitude: 53.0033, longitude: 2.1827, timestamp: new Date(0) }));
+        Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true });
+
+        expect(read(service.getLocation())).toMatchObject(DEFAULT_LOCATION);
+        expect(localStorage.getItem('cachedLocation')).toBeNull();
+    });
+
+    it('ignores a stored location that is not valid JSON', () => {
+        localStorage.setItem('cachedLocation', '{not json');
+
+        expect(read(service.getLocation())).toMatchObject({ latitude: 51.5, longitude: -0.12 });
+    });
+
     it('bypasses both caches when forced', () => {
         storeLocationAged(0);
         service.getLocation().subscribe();
