@@ -1,12 +1,15 @@
 using HomeBoxLanding.Api.Core.Events.Types;
+using HomeBoxLanding.Api.Features.FuelPricePoller.Types;
 
 namespace HomeBoxLanding.Api.Features.FuelPricePoller;
 
+/// <summary>
+/// Polls Fuel Finder at most once an hour: a full download once a day and only the
+/// changed prices in between. Poll times are stored in the database, so restarting
+/// the API does not trigger an extra poll.
+/// </summary>
 public class FuelPricePoller : ISubscriber
 {
-    // Retailers must report price changes to Fuel Finder within 30 minutes.
-    private static readonly TimeSpan PollInterval = TimeSpan.FromHours(1);
-
     private static FuelPricePoller? _instance;
 
     private readonly FuelFinderClient _client;
@@ -48,13 +51,21 @@ public class FuelPricePoller : ISubscriber
 
     private async Task RunPollingLoopAsync(CancellationToken cancellationToken)
     {
-        using var timer = new PeriodicTimer(PollInterval);
-
         while (!cancellationToken.IsCancellationRequested)
         {
             try
             {
-                await PollOnceAsync(cancellationToken).ConfigureAwait(false);
+                var state = _repository.GetSyncState();
+                var plan = FuelPollPlanner.Plan(state, DateTime.UtcNow);
+
+                if (plan.WaitFor > TimeSpan.Zero)
+                {
+                    Console.WriteLine($"Next Fuel Finder poll ({plan.Mode}) in {plan.WaitFor.TotalMinutes:0} minutes.");
+                    await Task.Delay(plan.WaitFor, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                await PollAsync(state, plan, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -63,35 +74,59 @@ public class FuelPricePoller : ISubscriber
             catch (Exception exception)
             {
                 Console.WriteLine($"Failed to grab fuel data: {exception.Message}");
-            }
 
-            try
-            {
-                if (!await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+                // Never spin: if even reading or saving the poll state fails, wait a full interval.
+                try
+                {
+                    await Task.Delay(FuelPollPlanner.PollInterval, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
                     return;
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                return;
+                }
             }
         }
     }
 
-    private async Task PollOnceAsync(CancellationToken cancellationToken)
+    private async Task PollAsync(FuelFinderSyncStateRecord state, FuelPollPlan plan, CancellationToken cancellationToken)
     {
-        Console.WriteLine("Grabbing latest data from Fuel Finder...");
+        var startedAt = DateTime.UtcNow;
+        var requestsBefore = _client.RequestCount;
 
-        var token = await _client.GetToken(cancellationToken).ConfigureAwait(false);
-        var stations = await _client.GetAllStations(token, cancellationToken).ConfigureAwait(false);
-        var prices = await _client.GetAllPrices(token, cancellationToken).ConfigureAwait(false);
+        // Record the attempt before calling the API, so a failing or crashing poll
+        // still waits a full interval before the next one.
+        state.LastAttemptAt = startedAt;
+        await _repository.SaveSyncState(state, cancellationToken).ConfigureAwait(false);
 
-        var records = FuelPriceRecordBuilder.Build(stations, prices, DateTime.UtcNow);
+        try
+        {
+            if (plan.Mode == FuelPollMode.Full)
+            {
+                var stations = await _client.GetAllStations(cancellationToken).ConfigureAwait(false);
+                var prices = await _client.GetPrices(null, cancellationToken).ConfigureAwait(false);
+                var records = FuelPriceRecordBuilder.Build(stations, prices, startedAt);
 
-        if (records.Count == 0)
-            throw new InvalidOperationException($"Fuel Finder returned {stations.Count} stations and {prices.Count} price entries but none could be matched; keeping existing data.");
+                if (records.Count == 0)
+                    throw new InvalidOperationException($"Fuel Finder returned {stations.Count} stations and {prices.Count} price entries but none could be matched; keeping existing data.");
 
-        await _repository.SaveFuelPrices(records, cancellationToken).ConfigureAwait(false);
+                await _repository.SaveFuelPrices(records, cancellationToken).ConfigureAwait(false);
+                state.LastFullRefreshAt = startedAt;
+            }
+            else
+            {
+                var prices = await _client.GetPrices(plan.ChangedSince, cancellationToken).ConfigureAwait(false);
+                var updates = FuelPriceRecordBuilder.BuildPriceUpdates(prices);
+                var applied = await _repository.ApplyPriceUpdates(updates, cancellationToken).ConfigureAwait(false);
 
-        Console.WriteLine($"Finished grabbing fuel data: {stations.Count} stations, {prices.Count} price entries, next poll in {PollInterval.TotalMinutes} minutes.");
+                Console.WriteLine($"Applied {applied} of {updates.Count} Fuel Finder price changes since {plan.ChangedSince:u}.");
+            }
+
+            state.LastPriceUpdateAt = startedAt;
+            await _repository.SaveSyncState(state, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Console.WriteLine($"Fuel Finder {plan.Mode} poll made {_client.RequestCount - requestsBefore} requests.");
+        }
     }
 }

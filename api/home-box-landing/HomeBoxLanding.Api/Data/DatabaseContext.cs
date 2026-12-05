@@ -25,6 +25,7 @@ public class DatabaseContext : DbContext
     public DbSet<LinkRecord> Links { get; set; }
     public DbSet<LinkLastAccessRecord> LinkLastAccesses { get; set; }
     public DbSet<FuelPriceRecord> FuelPrices { get; set; }
+    public DbSet<FuelFinderSyncStateRecord> FuelFinderSyncState { get; set; }
     public DbSet<DockerBuildRecord> DockerBuilds { get; set; }
     public DbSet<NotepadRecord> Notepads { get; set; }
     public DbSet<HealthCheckHistoryRecord> HealthCheckHistory { get; set; }
