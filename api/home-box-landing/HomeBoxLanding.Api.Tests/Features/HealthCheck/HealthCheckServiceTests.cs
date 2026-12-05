@@ -154,15 +154,6 @@ public class HealthCheckServiceTests
             return Task.FromResult(_record?.LinkIdentifier == linkIdentifier ? _record : null);
         }
 
-        public Task<List<HealthCheckHistoryRecord>> GetSinceAsync(
-            DateTime since,
-            CancellationToken cancellationToken = default)
-        {
-            return Task.FromResult(_record is not null && _record.RecordedAt >= since
-                ? new List<HealthCheckHistoryRecord> { _record }
-                : new List<HealthCheckHistoryRecord>());
-        }
-
         public Task<int> DeleteOlderThanAsync(
             DateTime cutoff,
             CancellationToken cancellationToken = default)

@@ -20,12 +20,4 @@ public class StatsController : ControllerBase
     {
         return _service.GetServerStats();
     }
-
-    [HttpGet("history")]
-    public async Task<ServerStatsHistoryResponse> GetHistory(
-        [FromQuery] int hours = 24,
-        CancellationToken cancellationToken = default)
-    {
-        return await _service.GetServerStatsHistoryAsync(hours, cancellationToken);
-    }
 }
