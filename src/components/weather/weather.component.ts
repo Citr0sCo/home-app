@@ -1,5 +1,5 @@
 import { Component, Input, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
-import { Subject, takeUntil } from 'rxjs';
+import { catchError, EMPTY, Observable, Subject, switchMap, takeUntil, timer } from 'rxjs';
 import { WeatherService } from '../../services/weather-service/weather.service';
 import { IWeatherData } from '../../services/weather-service/types/weather-data.type';
 import { LocationService } from '../../services/location-service/location.service';
@@ -11,6 +11,14 @@ import { LocationService } from '../../services/location-service/location.servic
     standalone: false
 })
 export class WeatherComponent implements OnInit, OnDestroy {
+
+    /**
+     * How often to check whether the cached weather has expired. The API itself is only
+     * called once the cache is older than WEATHER_CACHE_DURATION_MS (one hour); checking
+     * more often than that means a refresh happens shortly after expiry, not up to an
+     * hour late.
+     */
+    public static readonly REFRESH_CHECK_INTERVAL_MS: number = 1000 * 60 * 5;
 
     @Input()
     public refreshCache: Subject<boolean> = new Subject<boolean>();
@@ -30,13 +38,16 @@ export class WeatherComponent implements OnInit, OnDestroy {
     }
 
     public ngOnInit() {
-        this._locationService.getLocation()
-            .pipe(takeUntil(this._destroy))
+        timer(0, WeatherComponent.REFRESH_CHECK_INTERVAL_MS)
+            .pipe(
+                switchMap(() => this._locationService.getLocation()),
+                switchMap((location) => this.handleWeatherErrors(
+                    this._weatherService.getWeatherFor(location.latitude, location.longitude)
+                )),
+                takeUntil(this._destroy)
+            )
             .subscribe((response) => {
-                this._weatherService.getWeatherFor(response.latitude, response.longitude)
-                    .subscribe((response) => {
-                        this.weather.set(response);
-                    });
+                this.weather.set(response);
             });
 
         this.refreshCache
@@ -89,17 +100,29 @@ export class WeatherComponent implements OnInit, OnDestroy {
         this.isCheckingWeather = true;
 
         this._locationService.getCurrentLocation()
-            .pipe(takeUntil(this._destroy))
-            .subscribe((location) => {
-                this._weatherService.getLiveWeather(location.latitude, location.longitude)
-                    .subscribe((response) => {
-                        this.weather.set(response);
-                        this.isCheckingWeather = false;
-                    });
+            .pipe(
+                switchMap((location) => this.handleWeatherErrors(
+                    this._weatherService.getLiveWeather(location.latitude, location.longitude)
+                )),
+                takeUntil(this._destroy)
+            )
+            .subscribe({
+                next: (response) => this.weather.set(response),
+                complete: () => this.isCheckingWeather = false
             });
     }
 
     public ngOnDestroy() {
         this._destroy.next();
+    }
+
+    private handleWeatherErrors(weather: Observable<IWeatherData | null>): Observable<IWeatherData | null> {
+        return weather.pipe(
+            catchError((error) => {
+                // Keep showing the last known weather; the next check will retry.
+                console.error('Unable to load weather', error);
+                return EMPTY;
+            })
+        );
     }
 }
