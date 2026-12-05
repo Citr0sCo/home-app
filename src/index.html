@@ -11,8 +11,58 @@
     <link rel="icon" type="image/x-icon" href="favicon.ico">
     <link rel="apple-touch-icon" href="assets/favicon.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link href="https://api.mapbox.com/mapbox-gl-js/v2.14.1/mapbox-gl.css" rel="stylesheet">
-    <script src="https://api.mapbox.com/mapbox-gl-js/v2.14.1/mapbox-gl.js"></script>
+    <script>
+        // Blank-page recovery for the iOS home-screen app. When iOS restores or
+        // reloads the page after you come back from a link, the app sometimes
+        // never renders (failed boot, stale service-worker cache, a page frozen
+        // mid-request), leaving only the background. If <app-root> is still
+        // empty once the page is visible again, reload it, at most once per
+        // 30 seconds so a genuinely broken build cannot cause a reload loop.
+        (function () {
+            var RELOAD_KEY = 'blankPageReloadAt';
+            var BOOT_GRACE_MS = 8000;
+            var loadedAt = 0;
+
+            function isBlank() {
+                var root = document.querySelector('app-root');
+                return !root || root.childElementCount === 0;
+            }
+
+            function recover() {
+                if (!loadedAt || Date.now() - loadedAt < BOOT_GRACE_MS || !isBlank()) {
+                    return;
+                }
+
+                try {
+                    var last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
+                    if (Date.now() - last < 30000) {
+                        return;
+                    }
+                    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+                } catch (e) {
+                    // Storage unavailable: still try a single reload.
+                }
+
+                location.reload();
+            }
+
+            window.addEventListener('load', function () {
+                loadedAt = Date.now();
+                setTimeout(recover, BOOT_GRACE_MS);
+            });
+            window.addEventListener('pageshow', function (event) {
+                if (event.persisted) {
+                    loadedAt = loadedAt || Date.now() - BOOT_GRACE_MS;
+                    recover();
+                }
+            });
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'visible') {
+                    recover();
+                }
+            });
+        })();
+    </script>
 </head>
 <body class="theme--dark">
 <app-root></app-root>

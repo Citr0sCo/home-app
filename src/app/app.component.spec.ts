@@ -1,6 +1,8 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { SwUpdate } from '@angular/service-worker';
+import { Subject } from 'rxjs';
 import { PendingRequestCancellationService } from '../services/pending-request-cancellation.service';
 import { AppComponent } from './app.component';
 
@@ -81,5 +83,18 @@ describe('AppComponent', () => {
         await TestBed.inject(Router).navigateByUrl('/home');
 
         expect(cancelAll).not.toHaveBeenCalled();
+    });
+
+    // iOS can evict the worker's cached files while the home-screen app is in
+    // the background; without a reload the dashboard comes back blank.
+    it('reloads the page when the service worker becomes unrecoverable', () => {
+        const unrecoverable = new Subject<unknown>();
+        TestBed.overrideProvider(SwUpdate, { useValue: { isEnabled: true, unrecoverable } });
+        const reloadPage = vi.spyOn(AppComponent.prototype, 'reloadPage').mockImplementation(() => undefined);
+
+        TestBed.createComponent(AppComponent);
+        unrecoverable.next({ type: 'UNRECOVERABLE_STATE', reason: 'Cached file evicted' });
+
+        expect(reloadPage).toHaveBeenCalledOnce();
     });
 });

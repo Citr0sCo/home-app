@@ -1,6 +1,7 @@
 import { Component, DestroyRef, HostListener, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router } from '@angular/router';
+import { SwUpdate } from '@angular/service-worker';
 import { filter } from 'rxjs';
 import { PendingRequestCancellationService } from '../services/pending-request-cancellation.service';
 
@@ -26,6 +27,20 @@ export class AppComponent {
                 takeUntilDestroyed(inject(DestroyRef))
             )
             .subscribe(() => this._pendingRequestCancellationService.cancelAll());
+
+        // iOS can evict the service worker's cached files while the home-screen
+        // app sits in the background. The worker then cannot serve this version
+        // and the page comes back blank, so load the current version instead.
+        const swUpdate = inject(SwUpdate, { optional: true });
+        if (swUpdate?.isEnabled) {
+            swUpdate.unrecoverable
+                .pipe(takeUntilDestroyed(inject(DestroyRef)))
+                .subscribe(() => this.reloadPage());
+        }
+    }
+
+    public reloadPage(): void {
+        document.location.reload();
     }
 
     @HostListener('document:click', ['$event'])

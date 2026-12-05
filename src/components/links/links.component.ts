@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
 import { BehaviorSubject, Subject, switchMap, takeUntil } from 'rxjs';
 import { LinkService } from '../../services/link-service/link.service';
 import { IStatResponse } from '../../services/stats-service/types/stat.response';
@@ -54,25 +54,11 @@ export class LinksComponent implements OnInit, OnDestroy {
                 this.allStats.set(response?.stats ?? new Array<IStatModel>());
             });
 
-        let cachedColumns: Array<IColumn> = [];
         this._linkService.getAllColumns()
             .pipe(takeUntil(this._destroy))
-            .subscribe((columns) => {
-                cachedColumns = columns;
-                this.columns.set(columns);
-            });
+            .subscribe((columns) => this.columns.set(columns));
 
-        this._linkService.getBackendColumns()
-            .pipe(takeUntil(this._destroy))
-            .subscribe({
-                next: (backendColumns) => {
-                    cachedColumns = this._linkService.mergeLastAccessedAt(cachedColumns, backendColumns);
-                    this.columns.set(cachedColumns);
-                    this._linkService.cacheColumns(cachedColumns);
-                    this.hasDifferentLinks.set(this._linkService.linksDiffer(cachedColumns, backendColumns));
-                },
-                error: () => this.hasDifferentLinks.set(false)
-            });
+        this.loadBackendColumns();
 
         const showWidgets = localStorage.getItem('showWidgets');
         if (showWidgets !== null) {
@@ -87,6 +73,18 @@ export class LinksComponent implements OnInit, OnDestroy {
         this._webSocketService.send(WebSocketKey.Handshake, { Test: 'Hello World!' });
 
         this._statService.ngOnInit();
+    }
+
+    /**
+     * iOS keeps the dashboard in the back/forward cache while a link is open
+     * and restores it as it was. Clicking a link cancels in-flight requests,
+     * so the restored page may hold half-loaded data: fetch the links again.
+     */
+    @HostListener('window:pageshow', ['$event'])
+    public handlePageShow(event: PageTransitionEvent): void {
+        if (event.persisted && !this.isEditModeEnabled()) {
+            this.loadBackendColumns();
+        }
     }
 
     public refreshLinkCache(): void {
@@ -176,5 +174,30 @@ export class LinksComponent implements OnInit, OnDestroy {
     public ngOnDestroy(): void {
         this._statService.ngOnDestroy();
         this._destroy.next();
+    }
+
+    private loadBackendColumns(): void {
+        this._linkService.getBackendColumns()
+            .pipe(takeUntil(this._destroy))
+            .subscribe({
+                next: (backendColumns) => {
+                    const cachedColumns = this.columns();
+
+                    // Nothing cached (first visit, or the browser cleared its
+                    // storage): show the backend's links instead of an empty page.
+                    if (cachedColumns.length === 0) {
+                        this.columns.set(backendColumns);
+                        this._linkService.cacheColumns(backendColumns);
+                        this.hasDifferentLinks.set(false);
+                        return;
+                    }
+
+                    const mergedColumns = this._linkService.mergeLastAccessedAt(cachedColumns, backendColumns);
+                    this.columns.set(mergedColumns);
+                    this._linkService.cacheColumns(mergedColumns);
+                    this.hasDifferentLinks.set(this._linkService.linksDiffer(mergedColumns, backendColumns));
+                },
+                error: () => this.hasDifferentLinks.set(false)
+            });
     }
 }
