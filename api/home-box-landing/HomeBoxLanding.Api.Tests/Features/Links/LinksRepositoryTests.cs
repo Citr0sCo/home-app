@@ -217,8 +217,8 @@ public class LinksRepositoryTests
         {
             Identifier = linkIdentifier,
             Name = name,
-            Url = "http://192.168.1.244",
-            Host = "192.168.1.244",
+            Url = "http://10.0.0.20",
+            Host = "10.0.0.20",
             Port = 80,
             ContainerName = containerName,
             Column = column

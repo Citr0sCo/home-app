@@ -23,8 +23,8 @@ describe('ContainerUsageMapper', () => {
             MemoryPercentage: 0
         }],
         Hosts: [
-            { Address: 'http://192.168.1.244:2375', NodeName: 'docker-swarm-01', IsReachable: true, ContainerCount: 43, Error: null },
-            { Address: 'http://192.168.1.200:2375', NodeName: null, IsReachable: false, ContainerCount: 0, Error: 'Connection refused' }
+            { Address: 'http://10.0.0.1:2375', NodeName: 'docker-swarm-01', IsReachable: true, ContainerCount: 43, Error: null },
+            { Address: 'http://10.0.0.9:2375', NodeName: null, IsReachable: false, ContainerCount: 0, Error: 'Connection refused' }
         ]
     };
 
@@ -43,7 +43,7 @@ describe('ContainerUsageMapper', () => {
             memoryPercentage: 2.5
         });
         expect(usage.hosts[1]).toEqual({
-            address: 'http://192.168.1.200:2375',
+            address: 'http://10.0.0.9:2375',
             nodeName: null,
             isReachable: false,
             containerCount: 0,
