@@ -7,11 +7,20 @@ import { IStatModel } from '../../services/stats-service/types/stat-model.type';
 import { IColumn } from '../../services/link-service/types/column.type';
 import { PendingRequestCancellationService } from '../../services/pending-request-cancellation.service';
 import { WebSocketKey } from '../../services/websocket-service/types/web-socket.key';
-import { assignedContainerNames, findContainerStats, formatBytes, NO_CONTAINER, resolveContainerStats } from '../../core/container-stats';
+import {
+    assignedContainerNames,
+    coveredContainers,
+    findContainerStats,
+    formatBytes,
+    NO_CONTAINER,
+    resolveContainerStats,
+    stackStats
+} from '../../core/container-stats';
 
 export interface IContainerOption {
     name: string;
     label: string;
+    group: 'stack' | 'container';
 }
 
 @Component({
@@ -113,28 +122,42 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
     }
 
     /**
-     * Containers from every docker host to pick from, leaving out those
-     * another link already shows, plus the one saved for this link even if it
-     * is not running right now, so saving the form never drops it.
+     * Stacks of two or more containers, then containers, from every docker
+     * host. Anything another link already shows is left out, including a
+     * stack one of whose containers is shown elsewhere and the containers of
+     * a stack shown elsewhere, so nothing is counted twice. The choice saved
+     * for this link always stays, even while it is not running.
      */
     public containerOptions(): Array<IContainerOption> {
-        const assigned = assignedContainerNames(this._linkService.allTrackedLinks(), this.stats(), this.item?.identifier ?? null);
+        const stats = this.stats();
+        const assigned = assignedContainerNames(this._linkService.allTrackedLinks(), stats, this.item?.identifier ?? null);
         const saved = this.item?.containerName ?? null;
-        const savedStat = saved && saved !== NO_CONTAINER ? resolveContainerStats({ name: '', containerName: saved }, this.stats()) : null;
+        const savedStat = saved && saved !== NO_CONTAINER ? resolveContainerStats({ name: '', containerName: saved }, stats) : null;
+        const isSaved = (stat: IStatModel): boolean => savedStat?.name.toLowerCase() === stat.name.toLowerCase();
 
-        const options: Array<IContainerOption> = this.stats()
-            .filter((stat) => stat === savedStat || !assigned.has(stat.name.toLowerCase()))
+        const choices = [...stackStats(stats).filter((stack) => stack.members!.length > 1), ...stats];
+        if (savedStat && !choices.some(isSaved)) {
+            choices.push(savedStat);
+        }
+
+        const options: Array<IContainerOption> = choices
+            .filter((stat) => isSaved(stat) || !coveredContainers(stat).some((name) => assigned.has(name)))
             .map((stat) => ({
                 // A saved swarm task name keeps its value so the form shows it selected.
-                name: stat === savedStat ? saved! : stat.name,
-                label: stat.nodes?.length ? `${stat.name} · ${stat.nodes.join(', ')}` : stat.name
+                name: isSaved(stat) ? saved! : stat.name,
+                label: this.describeChoice(stat),
+                group: stat.members ? 'stack' as const : 'container' as const
             }));
 
         if (saved && saved !== NO_CONTAINER && !savedStat) {
-            options.push({ name: saved, label: `${saved} (not running)` });
+            options.push({ name: saved, label: `${saved} (not running)`, group: saved.startsWith('stack:') ? 'stack' : 'container' });
         }
 
         return options.sort((left, right) => left.label.localeCompare(right.label));
+    }
+
+    public optionsIn(options: Array<IContainerOption>, group: IContainerOption['group']): Array<IContainerOption> {
+        return options.filter((option) => option.group === group);
     }
 
     /** The container that matching by name would pick, shown on the automatic option. */
@@ -148,7 +171,8 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
 
     public describeUsage(usage: IStatModel): string {
         const where = usage.nodes?.length ? ` on ${usage.nodes.join(', ')}` : '';
-        return `Container ${usage.name}${where}: CPU ${Math.round((usage.cpuUsage.percentage ?? 0) * 10) / 10}%, ` +
+        const what = usage.members ? `Stack ${usage.stack} (${usage.members.join(', ')})` : `Container ${usage.name}`;
+        return `${what}${where}: CPU ${Math.round((usage.cpuUsage.percentage ?? 0) * 10) / 10}%, ` +
             `memory ${formatBytes(usage.memoryUsage.used)} (${Math.round((usage.memoryUsage.percentage ?? 0) * 10) / 10}% of host)`;
     }
 
@@ -283,4 +307,8 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
         this._destroy.next();
     }
 
+    private describeChoice(stat: IStatModel): string {
+        const name = stat.members ? `${stat.stack} (${stat.members.length} containers)` : stat.name;
+        return stat.nodes?.length ? `${name} · ${stat.nodes.join(', ')}` : name;
+    }
 }

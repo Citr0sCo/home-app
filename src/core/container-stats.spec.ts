@@ -1,4 +1,4 @@
-import { assignedContainerNames, findContainerStats, formatBytes, NO_CONTAINER, resolveContainerStats } from './container-stats';
+import { assignedContainerNames, findContainerStats, formatBytes, NO_CONTAINER, resolveContainerStats, stackStats } from './container-stats';
 import { IStatModel } from '../services/stats-service/types/stat-model.type';
 
 const stat = (name: string): IStatModel => ({
@@ -73,6 +73,52 @@ describe('assignedContainerNames', () => {
         ];
 
         expect([...assignedContainerNames(links, stats, 'd')].sort()).toEqual(['immich_server', 'sonarr_sonarr']);
+    });
+});
+
+describe('stacks', () => {
+    const member = (name: string, stack: string, node: string, cpu: number, memory: number, total: number): IStatModel => ({
+        name,
+        stack,
+        nodes: [node],
+        cpuUsage: { percentage: cpu, total: 0, used: 0 },
+        memoryUsage: { percentage: 0, total, used: memory },
+        diskUsage: { percentage: 0, total: 0, used: 0 }
+    });
+    const gigabyte = 1073741824;
+    const stats = [
+        member('immich_server', 'immich', 'docker-swarm-01', 2.5, 0.5 * gigabyte, 16 * gigabyte),
+        member('immich_redis', 'immich', 'docker-swarm-02', 0.25, 0.25 * gigabyte, 16 * gigabyte),
+        member('sonarr_sonarr', 'sonarr', 'docker-swarm-02', 1, 0.5 * gigabyte, 16 * gigabyte),
+        member('uptime-kuma', 'uptime-kuma', 'docker-swarm-01', 1, 0.1 * gigabyte, 16 * gigabyte)
+    ];
+
+    it('adds up the CPU and memory of every container in a stack, on every node', () => {
+        const immich = stackStats(stats).find((stack) => stack.stack === 'immich')!;
+
+        expect(immich.name).toBe('stack:immich');
+        expect(immich.members).toEqual(['immich_redis', 'immich_server']);
+        expect(immich.nodes).toEqual(['docker-swarm-01', 'docker-swarm-02']);
+        expect(immich.cpuUsage.percentage).toBe(2.75);
+        expect(immich.memoryUsage.used).toBe(0.75 * gigabyte);
+        expect(immich.memoryUsage.percentage).toBe(4.69);
+    });
+
+    it('matches a link to a stack of its name when no container has that name', () => {
+        expect(findContainerStats('Immich', stats)?.name).toBe('stack:immich');
+        expect(findContainerStats('Sonarr', stats)?.name).toBe('sonarr_sonarr');
+        expect(findContainerStats('Uptime Kuma', stats)?.name).toBe('uptime-kuma');
+    });
+
+    it('finds the stack picked for a link', () => {
+        expect(resolveContainerStats({ name: 'Photos', containerName: 'stack:immich' }, stats)?.members).toEqual(['immich_redis', 'immich_server']);
+        expect(resolveContainerStats({ name: 'Photos', containerName: 'stack:gone' }, stats)).toBeNull();
+    });
+
+    it('counts every container of a stack shown on another link as assigned', () => {
+        const links = [{ identifier: 'a', name: 'Photos', containerName: 'stack:immich' }];
+
+        expect([...assignedContainerNames(links, stats, null)].sort()).toEqual(['immich_redis', 'immich_server']);
     });
 });
 

@@ -101,9 +101,19 @@
                     <select class="form-control mt-1" formControlName="containerName" aria-label="Docker container" title="Docker container whose CPU and memory this link shows">
                         <option value="">Match container by name ({{ automaticContainerName() ?? 'no match' }})</option>
                         <option [value]="noContainer">Not a container</option>
-                        @for (option of containerOptions(); track option.name) {
-                            <option [value]="option.name">{{ option.label }}</option>
+                        @let options = containerOptions();
+                        @if (optionsIn(options, 'stack').length > 0) {
+                            <optgroup label="Stacks (all containers added up)">
+                                @for (option of optionsIn(options, 'stack'); track option.name) {
+                                    <option [value]="option.name">{{ option.label }}</option>
+                                }
+                            </optgroup>
                         }
+                        <optgroup label="Containers">
+                            @for (option of optionsIn(options, 'container'); track option.name) {
+                                <option [value]="option.name">{{ option.label }}</option>
+                            }
+                        </optgroup>
                     </select>
                     @if (logoUpdated()) {
                         <div class="alert alert-success">
