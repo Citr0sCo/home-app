@@ -12,47 +12,156 @@
     <link rel="apple-touch-icon" href="assets/favicon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <script>
-        // Blank-page recovery for the iOS home-screen app. When iOS restores or
-        // reloads the page after you come back from a link, the app sometimes
-        // never renders (failed boot, stale service-worker cache, a page frozen
-        // mid-request), leaving only the background. If <app-root> is still
-        // empty once the page is visible again, reload it, at most once per
-        // 30 seconds so a genuinely broken build cannot cause a reload loop.
+        // Blank-page recovery for the iOS home-screen app. iOS reclaims the web
+        // app's process while a link is open in the in-app browser, so closing
+        // the link reloads the page, and that reload can leave only the
+        // background behind (a boot that never finished, a page frozen
+        // mid-request, a half-evicted service-worker cache). Whenever the page
+        // is visible and <app-root> is still empty, reload it, at most once
+        // every 30 seconds so a genuinely broken build cannot loop.
+        //
+        // The clock starts when this script is parsed rather than at 'load',
+        // because a load that never completes is exactly the case to recover
+        // from.
         (function () {
             var RELOAD_KEY = 'blankPageReloadAt';
-            var BOOT_GRACE_MS = 8000;
-            var loadedAt = 0;
+            var SHELL_RESET_KEY = 'blankPageShellResetAt';
+            var BOOT_GRACE_MS = 5000;
+            var RETRY_INTERVAL_MS = 30000;
+            var PROBE_TIMEOUT_MS = 5000;
+            var startedAt = Date.now();
+            var isRecovering = false;
+            var retryTimer = null;
 
             function isBlank() {
                 var root = document.querySelector('app-root');
                 return !root || root.childElementCount === 0;
             }
 
+            function readTime(key) {
+                try {
+                    return Number(sessionStorage.getItem(key) || 0);
+                } catch (e) {
+                    return 0;
+                }
+            }
+
+            function writeTime(key) {
+                try {
+                    sessionStorage.setItem(key, String(Date.now()));
+                } catch (e) {
+                    // Storage unavailable: recovery still runs, just unthrottled.
+                }
+            }
+
+            // Only true when the server itself answers. The cached files are
+            // all the app has while the server is unreachable, so they are
+            // never thrown away on its word alone.
+            function isServerReachable() {
+                if (!navigator.onLine || !window.fetch) {
+                    return Promise.resolve(false);
+                }
+
+                var controller = window.AbortController ? new AbortController() : null;
+                var timer = controller ? setTimeout(function () {
+                    controller.abort();
+                }, PROBE_TIMEOUT_MS) : null;
+
+                // A query string keeps this off the service worker's cached
+                // files, so the answer comes from the server.
+                return fetch('favicon.ico?blank-page-recovery=' + Date.now(), {
+                    cache: 'no-store',
+                    signal: controller ? controller.signal : undefined
+                }).then(function (response) {
+                    return response.ok;
+                }).catch(function () {
+                    return false;
+                }).then(function (reachable) {
+                    if (timer) {
+                        clearTimeout(timer);
+                    }
+                    return reachable;
+                });
+            }
+
+            // A reload that came back blank means the cached shell cannot boot
+            // the app: drop it so the next load comes from the server. Done at
+            // most once per session, and never while the server is unreachable.
+            function resetShell() {
+                if (readTime(SHELL_RESET_KEY)) {
+                    return Promise.resolve();
+                }
+
+                return isServerReachable().then(function (reachable) {
+                    if (!reachable) {
+                        return undefined;
+                    }
+
+                    writeTime(SHELL_RESET_KEY);
+
+                    var work = [];
+
+                    if (window.caches && caches.keys) {
+                        work.push(caches.keys().then(function (keys) {
+                            return Promise.all(keys.map(function (key) {
+                                return caches.delete(key);
+                            }));
+                        }));
+                    }
+
+                    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+                        work.push(navigator.serviceWorker.getRegistrations().then(function (registrations) {
+                            return Promise.all(registrations.map(function (registration) {
+                                return registration.unregister();
+                            }));
+                        }));
+                    }
+
+                    return Promise.all(work);
+                }).catch(function () {
+                    return undefined;
+                });
+            }
+
             function recover() {
-                if (!loadedAt || Date.now() - loadedAt < BOOT_GRACE_MS || !isBlank()) {
+                if (isRecovering || Date.now() - startedAt < BOOT_GRACE_MS || !isBlank()) {
                     return;
                 }
 
-                try {
-                    var last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
-                    if (Date.now() - last < 30000) {
-                        return;
+                var lastReload = readTime(RELOAD_KEY);
+                var sinceLastReload = Date.now() - lastReload;
+                if (lastReload && sinceLastReload < RETRY_INTERVAL_MS) {
+                    // A reload this session has already failed to render. Look
+                    // again once the retry window is open, so a page nothing
+                    // else wakes still gets its next attempt.
+                    if (retryTimer === null) {
+                        retryTimer = setTimeout(function () {
+                            retryTimer = null;
+                            recover();
+                        }, RETRY_INTERVAL_MS - sinceLastReload);
                     }
-                    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
-                } catch (e) {
-                    // Storage unavailable: still try a single reload.
+                    return;
                 }
 
-                location.reload();
+                isRecovering = true;
+                writeTime(RELOAD_KEY);
+
+                var prepared = lastReload ? resetShell() : Promise.resolve();
+
+                prepared.then(function () {
+                    location.reload();
+                });
             }
 
-            window.addEventListener('load', function () {
-                loadedAt = Date.now();
+            function watchForBlankPage() {
                 setTimeout(recover, BOOT_GRACE_MS);
-            });
+            }
+
+            document.addEventListener('DOMContentLoaded', watchForBlankPage);
+            window.addEventListener('load', watchForBlankPage);
+            window.addEventListener('online', recover);
             window.addEventListener('pageshow', function (event) {
                 if (event.persisted) {
-                    loadedAt = loadedAt || Date.now() - BOOT_GRACE_MS;
                     recover();
                 }
             });
@@ -61,6 +170,8 @@
                     recover();
                 }
             });
+
+            watchForBlankPage();
         })();
     </script>
 </head>

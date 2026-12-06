@@ -10,7 +10,8 @@
                     }
                     <div class="o-grid__col link__name">
                         @if (showIcon()) {
-                            <img [src]="item!.iconUrl" alt="{{ item!.name }} Logo" (error)="handleIconError()">
+                            <img [src]="item!.iconUrl" alt="{{ item!.name }} Logo" loading="lazy" decoding="async"
+                                 (error)="handleIconError()">
                         }
                         <div class="link__name-text">
                             <span class="link__label">{{ item!.name }}</span>

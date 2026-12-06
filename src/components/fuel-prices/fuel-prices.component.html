@@ -87,7 +87,8 @@
                   <div class="fuel-prices--result--brand text-center">
                     <div class="brand-logo">
                       @if (fuelStation.logo) {
-                        <img src="{{ fuelStation.logo }}" alt="{{ fuelStation.brand }}" title="{{ fuelStation.brand }}">
+                        <img src="{{ fuelStation.logo }}" alt="{{ fuelStation.brand }}" title="{{ fuelStation.brand }}"
+                             loading="lazy" decoding="async">
                       }
                       @if (!fuelStation.logo) {
                         <span>{{ fuelStation.brand }}</span>
