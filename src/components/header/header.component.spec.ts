@@ -1,11 +1,14 @@
 import { CommonModule } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { LinkRepository } from '../../services/link-service/link.repository';
 import { LinkService } from '../../services/link-service/link.service';
 import { PendingRequestCancellationService } from '../../services/pending-request-cancellation.service';
+import { IColumn } from '../../services/link-service/types/column.type';
+import { ILink } from '../../services/link-service/types/link.type';
 import { HeaderComponent } from './header.component';
 
 interface IVisualViewportStub {
@@ -44,6 +47,25 @@ function stubVisualViewport(height: number, offsetTop: number): IVisualViewportS
     return viewport;
 }
 
+function createLink(name: string, url: string | null): ILink {
+    return {
+        identifier: `id-${name}`,
+        containerName: null,
+        name,
+        url: url as unknown as string,
+        host: name.toLowerCase(),
+        port: 443,
+        iconUrl: '',
+        sortOrder: 0,
+        columnId: 'column-1',
+        folderId: null
+    };
+}
+
+function createColumn(links: Array<ILink>): IColumn {
+    return { identifier: 'column-1', name: 'Services', icon: 'fa-server', sortOrder: 0, links, folders: [] };
+}
+
 describe('HeaderComponent', () => {
     let fixture: ComponentFixture<HeaderComponent>;
 
@@ -77,6 +99,43 @@ describe('HeaderComponent', () => {
     function dialogInput(): HTMLInputElement | null {
         return fixture.nativeElement.querySelector('.search-dialog input');
     }
+
+    function resultNames(): Array<string> {
+        return Array.from(fixture.nativeElement.querySelectorAll('.search-result:not(.search-result--google) .search-result__name'))
+            .map((element) => (element as HTMLElement).textContent!.trim());
+    }
+
+    function search(query: string): void {
+        searchBar().click();
+        fixture.detectChanges();
+
+        const input: HTMLInputElement = dialogInput()!;
+        input.value = query;
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+    }
+
+    it('searches the links the dashboard loaded after the header was created', () => {
+        TestBed.inject(LinkService).trackColumns(signal([createColumn([
+            createLink('Grafana', 'https://grafana.example.com'),
+            createLink('Plex', 'https://plex.example.com')
+        ])]));
+
+        search('graf');
+
+        expect(resultNames()).toEqual(['Grafana']);
+    });
+
+    it('narrows the results when a link was saved without a url', () => {
+        TestBed.inject(LinkService).trackColumns(signal([createColumn([
+            createLink('Nextcloud', null),
+            createLink('Plex', 'https://plex.example.com')
+        ])]));
+
+        search('plex');
+
+        expect(resultNames()).toEqual(['Plex']);
+    });
 
     it('repaints the clock every second', () => {
         vi.useFakeTimers();

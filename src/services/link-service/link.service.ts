@@ -39,6 +39,11 @@ export class LinkService {
         ]);
     }
 
+    /** The dashboard's live columns, empty while no dashboard is on screen. */
+    public trackedColumns(): Array<IColumn> {
+        return this._trackedColumns?.() ?? [];
+    }
+
     public getUpdatedLinks(): Observable<Array<ILink>> {
         return this._linkRepository.getAllLinks()
             .pipe(tap((links) => this.cacheLinks(links)));

@@ -49,6 +49,13 @@ describe('link service mappers', () => {
         expect(LinkMapper.mapToApiSingle({ ...mapped, isSecure: undefined }).IsSecure).toBe(true);
     });
 
+    it('treats a link saved without a url as insecure instead of throwing', () => {
+        const mapped = LinkMapper.mapSingle({ ...apiLink, Url: null, IsSecure: undefined });
+
+        expect(LinkMapper.mapToApiSingle(mapped).IsSecure).toBe(false);
+        expect(LinkMapper.mapToApiSingle(mapped).Url).toBeNull();
+    });
+
     it('maps folders and columns, including nested links', () => {
         const apiFolder = {
             Identifier: 'folder-id',
