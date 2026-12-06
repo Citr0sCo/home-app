@@ -1,4 +1,4 @@
-import { findContainerStats, formatBytes, NO_CONTAINER, resolveContainerStats } from './container-stats';
+import { assignedContainerNames, findContainerStats, formatBytes, NO_CONTAINER, resolveContainerStats } from './container-stats';
 import { IStatModel } from '../services/stats-service/types/stat-model.type';
 
 const stat = (name: string): IStatModel => ({
@@ -44,6 +44,12 @@ describe('resolveContainerStats', () => {
         expect(resolveContainerStats({ name: 'Sonarr', containerName: NO_CONTAINER }, stats)).toBeNull();
     });
 
+    it('finds the service for a swarm task name saved before the docker proxies were used', () => {
+        const swarm = [stat('sonarr_sonarr')];
+
+        expect(resolveContainerStats({ name: 'Sonarr', containerName: 'sonarr_sonarr.1.k3j9x0abcdefghijklmnopqrs' }, swarm)?.name).toBe('sonarr_sonarr');
+    });
+
     it('shows nothing while the picked container is not running', () => {
         expect(resolveContainerStats({ name: 'Sonarr', containerName: 'grafana' }, stats)).toBeNull();
     });
@@ -52,6 +58,21 @@ describe('resolveContainerStats', () => {
         expect(resolveContainerStats({ name: 'Sonarr', containerName: null }, stats)?.name).toBe('sonarr');
         expect(resolveContainerStats({ name: 'Sonarr', containerName: '' }, stats)?.name).toBe('sonarr');
         expect(resolveContainerStats({ name: 'Immich' }, stats)).toBeNull();
+    });
+});
+
+describe('assignedContainerNames', () => {
+    const stats = [stat('sonarr_sonarr'), stat('immich_server'), stat('immich_redis')];
+
+    it('collects containers picked for or matched by other links', () => {
+        const links = [
+            { identifier: 'a', name: 'Sonarr', containerName: null },
+            { identifier: 'b', name: 'Immich', containerName: 'immich_server' },
+            { identifier: 'c', name: 'Google', containerName: NO_CONTAINER },
+            { identifier: 'd', name: 'Redis', containerName: 'immich_redis' }
+        ];
+
+        expect([...assignedContainerNames(links, stats, 'd')].sort()).toEqual(['immich_server', 'sonarr_sonarr']);
     });
 });
 

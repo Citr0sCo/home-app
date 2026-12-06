@@ -1,0 +1,192 @@
+using HomeBoxLanding.Api.Features.ContainerUsage;
+using NUnit.Framework;
+
+namespace HomeBoxLanding.Api.Tests.Features.ContainerUsage;
+
+[TestFixture]
+[NonParallelizable]
+public class ContainerUsageServiceTests
+{
+    private const string SwarmOne = "http://10.0.0.1:2375";
+    private const string SwarmTwo = "http://10.0.0.2:2375";
+    private const string Standalone = "http://10.0.0.3:2375";
+    private const double Gigabyte = 1024d * 1024 * 1024;
+
+    private FakeDockerProxyClient _client = null!;
+    private string _prefix = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        // Readings are remembered between polls by container ID, so each test
+        // uses IDs of its own.
+        _prefix = Guid.NewGuid().ToString("N")[..8];
+        _client = new FakeDockerProxyClient();
+
+        _client.AddHost(SwarmOne, "docker-swarm-01", 16 * Gigabyte,
+            Container($"{_prefix}-app", "home-app_app.1.aaa", "home-app_app", "home-app", cpu: 1_000, system: 100_000, memory: Gigabyte),
+            Container($"{_prefix}-proxy1", "docker_proxy_dockerproxy.1.bbb", "docker_proxy_dockerproxy", "docker_proxy", cpu: 100, system: 100_000, memory: 0.1 * Gigabyte));
+        _client.AddHost(SwarmTwo, "docker-swarm-02", 16 * Gigabyte,
+            Container($"{_prefix}-sonarr", "sonarr_sonarr.1.ccc", "sonarr_sonarr", "sonarr", cpu: 3_000, system: 100_000, memory: 2 * Gigabyte),
+            Container($"{_prefix}-proxy2", "docker_proxy_dockerproxy.2.ddd", "docker_proxy_dockerproxy", "docker_proxy", cpu: 100, system: 100_000, memory: 0.1 * Gigabyte));
+        _client.AddHost(Standalone, "docker-local", 8 * Gigabyte,
+            Container($"{_prefix}-qbit", "qbittorrent", null, "gluetun", cpu: 500, system: 100_000, memory: Gigabyte));
+    }
+
+    private ContainerUsageService CreateService(string hosts, params string[] localIds)
+    {
+        return new ContainerUsageService(_client, () => hosts, () => localIds);
+    }
+
+    [Test]
+    public void ListsEveryHostsContainersCombiningSwarmReplicas()
+    {
+        var usage = CreateService($"{SwarmOne},{SwarmTwo},{Standalone}").Collect(DockerHosts.Parse($"{SwarmOne},{SwarmTwo},{Standalone}"));
+
+        Assert.That(usage.Response.IsConfigured, Is.True);
+        Assert.That(usage.Response.Containers.Select(container => container.Name), Is.EqualTo(new[]
+        {
+            "docker_proxy_dockerproxy", "home-app_app", "qbittorrent", "sonarr_sonarr"
+        }));
+
+        var proxy = usage.Response.Containers.Single(container => container.Name == "docker_proxy_dockerproxy");
+        Assert.That(proxy.Replicas, Is.EqualTo(2));
+        Assert.That(proxy.Nodes, Is.EqualTo(new[] { "docker-swarm-01", "docker-swarm-02" }));
+        Assert.That(proxy.Stack, Is.EqualTo("docker_proxy"));
+        Assert.That(proxy.MemoryUsed, Is.EqualTo(0.2 * Gigabyte).Within(1));
+
+        var qbittorrent = usage.Response.Containers.Single(container => container.Name == "qbittorrent");
+        Assert.That(qbittorrent.Nodes, Is.EqualTo(new[] { "docker-local" }));
+        Assert.That(qbittorrent.Stack, Is.EqualTo("gluetun"));
+    }
+
+    [Test]
+    public void WorksOutCpuFromDockersOwnEarlierReadingOnTheFirstPoll()
+    {
+        var usage = CreateService(SwarmTwo).Collect(DockerHosts.Parse(SwarmTwo));
+
+        // 3,000 of 100,000 host CPU units since the reading docker took a second earlier.
+        Assert.That(usage.Response.Containers.Single(container => container.Name == "sonarr_sonarr").CpuPercentage, Is.EqualTo(3));
+        Assert.That(_client.OneShotReads, Is.Zero);
+    }
+
+    [Test]
+    public void UsesQuickOneShotReadsAndAveragesCpuSinceTheLastPoll()
+    {
+        var service = CreateService(SwarmTwo);
+        service.Collect(DockerHosts.Parse(SwarmTwo));
+
+        _client.Advance($"{_prefix}-sonarr", cpu: 30_000, system: 1_000_000);
+        var usage = service.Collect(DockerHosts.Parse(SwarmTwo));
+
+        Assert.That(_client.OneShotReads, Is.EqualTo(2));
+        Assert.That(usage.Response.Containers.Single(container => container.Name == "sonarr_sonarr").CpuPercentage, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void ReportsAHostThatCannotBeReached()
+    {
+        var usage = CreateService("10.9.9.9").Collect(DockerHosts.Parse($"10.9.9.9,{Standalone}"));
+
+        var down = usage.Response.Hosts.Single(host => host.Address == "http://10.9.9.9:2375");
+        Assert.That(down.IsReachable, Is.False);
+        Assert.That(down.Error, Is.Not.Empty);
+
+        var up = usage.Response.Hosts.Single(host => host.Address == Standalone);
+        Assert.That(up.IsReachable, Is.True);
+        Assert.That(up.NodeName, Is.EqualTo("docker-local"));
+        Assert.That(up.ContainerCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void FeedsTheTopBarFromTheHostThatRunsHomeApp()
+    {
+        var hosts = DockerHosts.Parse($"{SwarmOne},{SwarmTwo}");
+        var usage = CreateService(string.Empty, _prefix + "-app").Collect(hosts);
+
+        Assert.That(usage.ServerStats, Is.Not.Null);
+        Assert.That(usage.ServerStats!.Stats.Select(stat => stat.Name), Is.EqualTo(new[] { "home-app_app.1.aaa", "docker_proxy_dockerproxy.1.bbb" }));
+        Assert.That(usage.ServerStats.Stats.All(stat => stat.MemoryUsage!.Total == 16 * Gigabyte), Is.True);
+    }
+
+    [Test]
+    public void LeavesTheTopBarAloneWhenNoHostRunsHomeApp()
+    {
+        var usage = CreateService(string.Empty, "0123456789ab").Collect(DockerHosts.Parse(SwarmTwo));
+
+        Assert.That(usage.ServerStats, Is.Null);
+    }
+
+    [Test]
+    public void IsNotConfiguredWithoutHosts()
+    {
+        var usage = CreateService(string.Empty).Collect(Array.Empty<string>());
+
+        Assert.That(usage.Response.IsConfigured, Is.False);
+        Assert.That(usage.Response.Containers, Is.Empty);
+        Assert.That(ContainerUsageService.SuppliesServerStats(null), Is.False);
+    }
+
+    private static FakeContainer Container(string id, string name, string? service, string? stack, ulong cpu, ulong system, double memory)
+    {
+        return new FakeContainer(new DockerContainer(id, name, service, stack), cpu, system, memory);
+    }
+}
+
+public record FakeContainer(DockerContainer Container, ulong Cpu, ulong System, double Memory);
+
+public class FakeDockerProxyClient : IDockerProxyClient
+{
+    private readonly Dictionary<string, (DockerHostInfo Info, List<FakeContainer> Containers)> _hosts = new();
+
+    public int OneShotReads { get; private set; }
+
+    public void AddHost(string host, string name, double memoryTotal, params FakeContainer[] containers)
+    {
+        _hosts[host] = (new DockerHostInfo(name, memoryTotal), containers.ToList());
+    }
+
+    public void Advance(string containerId, ulong cpu, ulong system)
+    {
+        foreach (var host in _hosts.Values)
+        {
+            var index = host.Containers.FindIndex(container => container.Container.Id == containerId);
+            if (index >= 0)
+                host.Containers[index] = host.Containers[index] with { Cpu = host.Containers[index].Cpu + cpu, System = host.Containers[index].System + system };
+        }
+    }
+
+    public Task<DockerHostInfo> GetHostInfo(string host, CancellationToken cancellationToken)
+    {
+        return _hosts.TryGetValue(host, out var entry)
+            ? Task.FromResult(entry.Info)
+            : Task.FromException<DockerHostInfo>(new HttpRequestException("Connection refused"));
+    }
+
+    public Task<List<DockerContainer>> ListRunningContainers(string host, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(_hosts[host].Containers.Select(container => container.Container).ToList());
+    }
+
+    public Task<ContainerSample> GetSample(string host, string containerId, bool oneShot, CancellationToken cancellationToken)
+    {
+        var container = _hosts[host].Containers.Single(item => item.Container.Id == containerId);
+
+        lock (this)
+        {
+            if (oneShot)
+                OneShotReads++;
+        }
+
+        // Docker's own earlier reading is one second before, with no CPU used
+        // by the container in between, apart from what the test sets.
+        var previous = oneShot ? null : new CpuReading(0, 0);
+
+        return Task.FromResult(new ContainerSample(
+            new CpuReading(container.Cpu, container.System),
+            previous,
+            container.Memory,
+            0,
+            _hosts[host].Info.MemoryTotal));
+    }
+}

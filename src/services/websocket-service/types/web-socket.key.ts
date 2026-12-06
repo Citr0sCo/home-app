@@ -13,4 +13,5 @@ export enum WebSocketKey {
     DockerAppUpdateProgress = 'DockerAppUpdateProgress',
     UptimeKumaActivity = 'UptimeKumaActivity',
     HealthCheckResults = 'HealthCheckResults',
+    ContainerUsage = 'ContainerUsage',
 }

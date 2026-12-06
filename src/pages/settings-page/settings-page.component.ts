@@ -3,6 +3,8 @@ import { Subject, takeUntil } from 'rxjs';
 import { ConfigsService } from '../../services/configs-service/configs.service';
 import { ISetting } from '../../services/configs-service/types/setting.type';
 import { groupSettingsByApp, ISettingGroup } from '../../services/configs-service/setting-groups';
+import { ContainerUsageService } from '../../services/container-usage-service/container-usage.service';
+import { IDockerHostStatus } from '../../services/container-usage-service/types/container-usage.type';
 
 @Component({
     selector: 'settings-page',
@@ -19,12 +21,15 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
     public isSaved: WritableSignal<boolean> = signal<boolean>(false);
     public visibleSecrets: WritableSignal<Set<string>> = signal<Set<string>>(new Set<string>());
     public groups: Signal<Array<ISettingGroup>> = computed(() => groupSettingsByApp(this.settings()));
+    public dockerHosts: Signal<Array<IDockerHostStatus>> = computed(() => this._containerUsageService.usage()?.hosts ?? []);
 
     private readonly _configsService: ConfigsService;
+    private readonly _containerUsageService: ContainerUsageService;
     private readonly _destroy: Subject<void> = new Subject();
 
-    constructor(configsService: ConfigsService) {
+    constructor(configsService: ConfigsService, containerUsageService: ContainerUsageService) {
         this._configsService = configsService;
+        this._containerUsageService = containerUsageService;
     }
 
     public ngOnInit(): void {
@@ -41,6 +46,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
                 next: (settings) => {
                     this.settings.set(settings);
                     this.isLoading.set(false);
+                    this.checkDockerHosts();
                 },
                 error: () => {
                     this.hasError.set(true);
@@ -61,12 +67,20 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
                     this.settings.set(settings);
                     this.isSaving.set(false);
                     this.isSaved.set(true);
+                    this.checkDockerHosts();
                 },
                 error: () => {
                     this.hasError.set(true);
                     this.isSaving.set(false);
                 }
             });
+    }
+
+    /** Shows whether each docker host answers, as soon as the list is saved. */
+    public checkDockerHosts(): void {
+        this._containerUsageService.refresh()
+            .pipe(takeUntil(this._destroy))
+            .subscribe({ error: () => undefined });
     }
 
     public toggleSecret(key: string): void {

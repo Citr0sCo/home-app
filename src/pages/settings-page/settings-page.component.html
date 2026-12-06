@@ -60,6 +60,17 @@
                     }
                   </div>
                 </label>
+                @if (setting.key === 'dockerHosts' && dockerHosts().length > 0) {
+                  <ul class="list-unstyled small mb-0 mt-2" aria-label="Docker host status">
+                    @for (host of dockerHosts(); track host.address) {
+                      <li [class]="host.isReachable ? 'text-success' : 'text-danger'" [title]="host.error ?? ''">
+                        <i [class]="host.isReachable ? 'fas fa-check-circle' : 'fas fa-times-circle'"></i>
+                        {{ host.address }}
+                        @if (host.isReachable) { · {{ host.nodeName }} · {{ host.containerCount }} containers } @else { · not reachable }
+                      </li>
+                    }
+                  </ul>
+                }
               </article>
             }
           </div>

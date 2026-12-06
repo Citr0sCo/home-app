@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, signal, WritableSignal } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, Signal, signal, WritableSignal } from '@angular/core';
 import { ILink } from '../../services/link-service/types/link.type';
 import { LinkService } from '../../services/link-service/link.service';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
@@ -7,7 +7,12 @@ import { IStatModel } from '../../services/stats-service/types/stat-model.type';
 import { IColumn } from '../../services/link-service/types/column.type';
 import { PendingRequestCancellationService } from '../../services/pending-request-cancellation.service';
 import { WebSocketKey } from '../../services/websocket-service/types/web-socket.key';
-import { findContainerStats, formatBytes, NO_CONTAINER, resolveContainerStats } from '../../core/container-stats';
+import { assignedContainerNames, findContainerStats, formatBytes, NO_CONTAINER, resolveContainerStats } from '../../core/container-stats';
+
+export interface IContainerOption {
+    name: string;
+    label: string;
+}
 
 @Component({
     selector: 'custom-link',
@@ -26,7 +31,7 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
     public item: ILink | null = null;
 
     @Input()
-    public stats: WritableSignal<Array<IStatModel>> = signal<Array<IStatModel>>(new Array<IStatModel>());
+    public stats: Signal<Array<IStatModel>> = signal<Array<IStatModel>>(new Array<IStatModel>());
 
     @Input()
     public isEditModeEnabled: WritableSignal<boolean> = signal<boolean>(false);
@@ -108,18 +113,28 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
     }
 
     /**
-     * Running containers to pick from, plus the one saved for this link if it
+     * Containers from every docker host to pick from, leaving out those
+     * another link already shows, plus the one saved for this link even if it
      * is not running right now, so saving the form never drops it.
      */
-    public containerOptions(): Array<string> {
-        const names = this.stats().map((stat) => stat.name);
-        const saved = this.item?.containerName;
+    public containerOptions(): Array<IContainerOption> {
+        const assigned = assignedContainerNames(this._linkService.allTrackedLinks(), this.stats(), this.item?.identifier ?? null);
+        const saved = this.item?.containerName ?? null;
+        const savedStat = saved && saved !== NO_CONTAINER ? resolveContainerStats({ name: '', containerName: saved }, this.stats()) : null;
 
-        if (saved && saved !== NO_CONTAINER && !names.some((name) => name.toLowerCase() === saved.toLowerCase())) {
-            names.push(saved);
+        const options: Array<IContainerOption> = this.stats()
+            .filter((stat) => stat === savedStat || !assigned.has(stat.name.toLowerCase()))
+            .map((stat) => ({
+                // A saved swarm task name keeps its value so the form shows it selected.
+                name: stat === savedStat ? saved! : stat.name,
+                label: stat.nodes?.length ? `${stat.name} · ${stat.nodes.join(', ')}` : stat.name
+            }));
+
+        if (saved && saved !== NO_CONTAINER && !savedStat) {
+            options.push({ name: saved, label: `${saved} (not running)` });
         }
 
-        return names.sort((left, right) => left.localeCompare(right));
+        return options.sort((left, right) => left.label.localeCompare(right.label));
     }
 
     /** The container that matching by name would pick, shown on the automatic option. */
@@ -132,8 +147,9 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
     }
 
     public describeUsage(usage: IStatModel): string {
-        return `Container ${usage.name}: CPU ${Math.round((usage.cpuUsage.percentage ?? 0) * 10) / 10}%, ` +
-            `memory ${formatBytes(usage.memoryUsage.used)} (${usage.memoryUsage.percentage ?? 0}% of host)`;
+        const where = usage.nodes?.length ? ` on ${usage.nodes.join(', ')}` : '';
+        return `Container ${usage.name}${where}: CPU ${Math.round((usage.cpuUsage.percentage ?? 0) * 10) / 10}%, ` +
+            `memory ${formatBytes(usage.memoryUsage.used)} (${Math.round((usage.memoryUsage.percentage ?? 0) * 10) / 10}% of host)`;
     }
 
     public isUsageHigh(usage: IStatModel): boolean {

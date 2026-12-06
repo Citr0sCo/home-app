@@ -25,6 +25,19 @@ export const findContainerStats = (linkName: string | null | undefined, stats: A
     return partial.length === 1 ? partial[0] : null;
 };
 
+/**
+ * Swarm used to show up by task container name ("sonarr_sonarr.1.k3j…"),
+ * which changes on every redeploy; the docker proxies report the service
+ * ("sonarr_sonarr"), so a saved task name still finds its service.
+ */
+const SWARM_TASK_SUFFIX = /\.\d+\.[a-z0-9]{25}$/i;
+
+const sameContainer = (stat: IStatModel, chosen: string): boolean => {
+    const name = stat.name.toLowerCase();
+    const wanted = chosen.toLowerCase();
+    return name === wanted || name === wanted.replace(SWARM_TASK_SUFFIX, '');
+};
+
 /** Stored as a link's container for a link that is not a docker container. */
 export const NO_CONTAINER = '__none__';
 
@@ -43,11 +56,24 @@ export const resolveContainerStats = (
     }
 
     if (chosen) {
-        return stats.find((stat) => stat.name.toLowerCase() === chosen.toLowerCase()) ?? null;
+        return stats.find((stat) => sameContainer(stat, chosen)) ?? null;
     }
 
     return findContainerStats(link?.name, stats);
 };
+
+/**
+ * Containers already showing on some link (picked for it, or matched by its
+ * name), other than the given link, so the dropdown can leave them out.
+ */
+export const assignedContainerNames = (
+    links: Array<{ identifier: string | null; name: string; containerName?: string | null }>,
+    stats: Array<IStatModel>,
+    exceptIdentifier: string | null
+): Set<string> => new Set(links
+    .filter((link) => link.identifier !== exceptIdentifier)
+    .map((link) => resolveContainerStats(link, stats)?.name.toLowerCase())
+    .filter((name): name is string => !!name));
 
 export const formatBytes = (bytes: number): string => {
     if (!Number.isFinite(bytes) || bytes <= 0) {

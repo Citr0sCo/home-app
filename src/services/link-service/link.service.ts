@@ -1,4 +1,4 @@
-import { Injectable, signal, WritableSignal } from '@angular/core';
+import { Injectable, Signal, signal, WritableSignal } from '@angular/core';
 import { ILink } from './types/link.type';
 import { finalize, Observable, of, tap } from 'rxjs';
 import { LinkRepository } from './link.repository';
@@ -17,9 +17,26 @@ export class LinkService {
 
     private _linkRepository: LinkRepository;
     private readonly _recentlyAccessedLinks = new Set<string>();
+    private _trackedColumns: Signal<Array<IColumn>> | null = null;
 
     constructor(linkRepository: LinkRepository) {
         this._linkRepository = linkRepository;
+    }
+
+    /** Lets link cards see the other links on the dashboard. */
+    public trackColumns(columns: Signal<Array<IColumn>>): void {
+        this._trackedColumns = columns;
+    }
+
+    /**
+     * Every link on the dashboard, loose in a column or inside a folder. Edits
+     * update link objects in place, so this always reflects them.
+     */
+    public allTrackedLinks(): Array<ILink> {
+        return (this._trackedColumns?.() ?? []).flatMap((column) => [
+            ...(column.links ?? []),
+            ...(column.folders ?? []).flatMap((folder) => folder.links ?? [])
+        ]);
     }
 
     public getUpdatedLinks(): Observable<Array<ILink>> {

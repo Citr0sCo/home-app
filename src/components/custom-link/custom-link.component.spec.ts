@@ -127,11 +127,46 @@ describe('CustomLinkComponent', () => {
             return component;
         };
 
+        const names = (component: CustomLinkComponent): Array<string> => component.containerOptions().map((option) => option.name);
+
         it('lists the running containers, keeping a saved one that is not running', () => {
             const component = createWithStats('Grafana', 'grafana');
 
-            expect(component.containerOptions()).toEqual(['grafana', 'immich_redis', 'immich_server', 'sonarr']);
-            expect(createWithStats('Sonarr', NO_CONTAINER).containerOptions()).toEqual(['immich_redis', 'immich_server', 'sonarr']);
+            expect(names(component)).toEqual(['grafana', 'immich_redis', 'immich_server', 'sonarr']);
+            expect(component.containerOptions()[0].label).toBe('grafana (not running)');
+            expect(names(createWithStats('Sonarr', NO_CONTAINER))).toEqual(['immich_redis', 'immich_server', 'sonarr']);
+        });
+
+        it('labels each container with the nodes running it', () => {
+            const component = createWithStats('Grafana', null);
+            component.stats = signal<Array<IStatModel>>([{ ...usage('sonarr_sonarr'), nodes: ['docker-swarm-02'] }]);
+
+            expect(component.containerOptions()).toEqual([{ name: 'sonarr_sonarr', label: 'sonarr_sonarr · docker-swarm-02' }]);
+        });
+
+        it('leaves out containers other links already show', () => {
+            const component = createWithStats('Immich', 'immich_server');
+            linkService.trackColumns(signal<Array<IColumn>>([{
+                identifier: 'column-id',
+                links: [
+                    component.item!,
+                    { identifier: 'sonarr-link', name: 'Sonarr', containerName: null } as ILink
+                ],
+                folders: [{ links: [{ identifier: 'redis-link', name: 'Redis', containerName: 'immich_redis' } as ILink] }]
+            } as unknown as IColumn]));
+
+            // Sonarr matches by name and Redis was picked; this link's own choice stays.
+            expect(names(component)).toEqual(['immich_server']);
+        });
+
+        it('keeps a saved swarm task name selected under its service', () => {
+            const component = createWithStats('Sonarr', 'sonarr_sonarr.1.k3j9x0abcdefghijklmnopqrs');
+            component.stats = signal<Array<IStatModel>>([usage('sonarr_sonarr')]);
+
+            expect(component.containerOptions()).toEqual([
+                { name: 'sonarr_sonarr.1.k3j9x0abcdefghijklmnopqrs', label: 'sonarr_sonarr' }
+            ]);
+            expect(component.containerStats()?.name).toBe('sonarr_sonarr');
         });
 
         it('names the container matching by name would pick', () => {
