@@ -1,5 +1,6 @@
 using HomeBoxLanding.Api.Core.Events;
 using HomeBoxLanding.Api.Core.Json;
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Core.Shell;
 using HomeBoxLanding.Api.Data;
 using HomeBoxLanding.Api.Features.FuelPricePoller;
@@ -93,6 +94,7 @@ app.UseCors(setup => setup
     .SetIsOriginAllowed(_ => true)
     .AllowCredentials()
     .AllowAnyMethod()
-    .AllowAnyHeader());
+    .AllowAnyHeader()
+    .WithExposedHeaders(SnapshotHeaders.Key, SnapshotHeaders.RecordedAt));
 
 app.Run();

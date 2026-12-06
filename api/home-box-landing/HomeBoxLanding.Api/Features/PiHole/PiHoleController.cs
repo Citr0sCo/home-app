@@ -1,5 +1,7 @@
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Features.Links;
 using HomeBoxLanding.Api.Features.PiHole.Types;
+using HomeBoxLanding.Api.Features.WebSockets.Types;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HomeBoxLanding.Api.Features.PiHole;
@@ -18,6 +20,8 @@ public class PiHoleController : ControllerBase
     [HttpGet("activity")]
     public PiHoleActivityResponse GetActivity([FromQuery] Guid identifier)
     {
-        return _service.GetActivity(identifier);
+        var snapshot = _service.GetLatestActivity(identifier);
+        SnapshotHeaders.Apply(Response, WebSocketKey.PiHoleActivity, snapshot.RecordedAt);
+        return snapshot.Value;
     }
 }

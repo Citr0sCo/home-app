@@ -3,7 +3,7 @@ import { IPlexSession } from './types/plex-session.type';
 export class PlexMapper {
 
     public static mapActivity(payload: any): Array<IPlexSession> {
-        return payload.Response.Data.Sessions.map((session: any) => {
+        return (payload?.Response?.Data?.Sessions ?? []).map((session: any) => {
             return {
                 user: session.User,
                 duration: session.Duration,

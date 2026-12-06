@@ -1,0 +1,10 @@
+@if (recordedAt(); as recordedAt) {
+  <small class="data-freshness"
+         [class.data-freshness--stale]="isStale()"
+         [title]="'Fetched ' + recordedAt.toLocaleString()">
+    @if (isStale()) {
+      <i class="fa fa-clock-o" aria-hidden="true"></i>
+    }
+    updated {{ recordedAt | timeago }}
+  </small>
+}

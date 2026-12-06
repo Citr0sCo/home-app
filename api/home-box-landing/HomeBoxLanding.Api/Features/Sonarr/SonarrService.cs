@@ -1,5 +1,5 @@
 using HomeBoxLanding.Api.Features.Settings;
-using HomeBoxLanding.Api.Core.Events.Types;
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Features.Links;
 using HomeBoxLanding.Api.Features.Links.Types;
 using HomeBoxLanding.Api.Features.Sonarr.Types;
@@ -8,12 +8,11 @@ using Newtonsoft.Json;
 
 namespace HomeBoxLanding.Api.Features.Sonarr;
 
-public class SonarrService : ISubscriber
+public class SonarrService : DemandAwarePoller
 {
     private readonly LinksService _linksService;
-    private bool _isStarted = false;
 
-    public SonarrService(LinksService linksService)
+    public SonarrService(LinksService linksService, IPollingDemand? demand = null) : base(demand)
     {
         _linksService = linksService;
     }
@@ -133,48 +132,40 @@ public class SonarrService : ISubscriber
         return parsedResponse ?? new List<SonarrHealth>();
     }
 
-    public void OnStarted()
-    {
-        _isStarted = true;
+    protected override string PollerName => "Sonarr";
 
-        Task.Run(() =>
+    public const string SnapshotKey = nameof(WebSocketKey.SonarrActivity);
+
+    public Snapshot<SonarrActivityResponse> GetLatestActivity()
+    {
+        Demand.RecordRequest();
+        return SnapshotStore.Shared.GetOrFetch(SnapshotKey, GetActivity);
+    }
+
+    protected override void Poll()
+    {
+        var activity = GetActivity();
+
+        var snapshot = SnapshotStore.Shared.Set(SnapshotKey, activity, DateTime.UtcNow);
+
+        WebSockets.WebSocketManager.Instance().SendToAllClients(WebSocketKey.SonarrActivity, new
         {
-            while (_isStarted)
+            Response = new
             {
-                var activity = GetActivity();
-
-                WebSockets.WebSocketManager.Instance().SendToAllClients(WebSocketKey.SonarrActivity, new
+                Data = new
                 {
-                    Response = new
+                    TotalNumberOfSeries = activity.TotalNumberOfSeries,
+                    TotalNumberOfQueuedEpisodes = activity.TotalNumberOfQueuedEpisodes,
+                    TotalNumberOfMissingEpisodes = activity.TotalNumberOfMissingEpisodes,
+                    Health = activity.Health.ConvertAll(x => new
                     {
-                        Data = new
-                        {
-                            TotalNumberOfSeries = activity.TotalNumberOfSeries,
-                            TotalNumberOfQueuedEpisodes = activity.TotalNumberOfQueuedEpisodes,
-                            TotalNumberOfMissingEpisodes = activity.TotalNumberOfMissingEpisodes,
-                            Health = activity.Health.ConvertAll(x => new
-                            {
-                                Source = x.Source,
-                                Type = x.Type,
-                                Message = x.Message,
-                                WikiUrl = x.WikiUrl
-                            })
-                        }
-                    }
-                });
-
-                Thread.Sleep(5000);
+                        Source = x.Source,
+                        Type = x.Type,
+                        Message = x.Message,
+                        WikiUrl = x.WikiUrl
+                    })
+                }
             }
-        }, CancellationToken.None);
-    }
-
-    public void OnStopping()
-    {
-        _isStarted = false;
-    }
-
-    public void OnStopped()
-    {
-        // Do nothing
+        }, snapshot.RecordedAt);
     }
 }

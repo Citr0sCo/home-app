@@ -1,5 +1,5 @@
 using HomeBoxLanding.Api.Features.Settings;
-using HomeBoxLanding.Api.Core.Events.Types;
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Features.Links;
 using HomeBoxLanding.Api.Features.Plex.Types;
 using HomeBoxLanding.Api.Features.WebSockets.Types;
@@ -7,12 +7,11 @@ using Newtonsoft.Json;
 
 namespace HomeBoxLanding.Api.Features.Plex;
 
-public class PlexService : ISubscriber
+public class PlexService : DemandAwarePoller
 {
     private readonly LinksService _linksService;
-    private bool _isStarted = false;
 
-    public PlexService(LinksService linksService)
+    public PlexService(LinksService linksService, IPollingDemand? demand = null) : base(demand)
     {
         _linksService = linksService;
     }
@@ -34,48 +33,40 @@ public class PlexService : ISubscriber
         return JsonConvert.DeserializeObject<PlexActivityResponse>(response) ?? new PlexActivityResponse();
     }
 
-    public void OnStarted()
-    {
-        _isStarted = true;
+    protected override string PollerName => "Plex";
 
-        Task.Run(() =>
+    public const string SnapshotKey = nameof(WebSocketKey.PlexActivity);
+
+    public Snapshot<PlexActivityResponse> GetLatestActivity()
+    {
+        Demand.RecordRequest();
+        return SnapshotStore.Shared.GetOrFetch(SnapshotKey, GetActivity);
+    }
+
+    protected override void Poll()
+    {
+        var activity = GetActivity();
+
+        var snapshot = SnapshotStore.Shared.Set(SnapshotKey, activity, DateTime.UtcNow);
+
+        WebSockets.WebSocketManager.Instance().SendToAllClients(WebSocketKey.PlexActivity, new
         {
-            while (_isStarted)
+            Response = new
             {
-                var activity = GetActivity();
-
-                WebSockets.WebSocketManager.Instance().SendToAllClients(WebSocketKey.PlexActivity, new
+                Data = new
                 {
-                    Response = new
+                    Sessions = activity.Response?.Data?.Sessions.ConvertAll(x => new
                     {
-                        Data = new
-                        {
-                            Sessions = activity.Response?.Data?.Sessions.ConvertAll(x => new
-                            {
-                                User = x.User,
-                                FullTitle = x.FullTitle,
-                                State = x.State,
-                                ProgressPercentage = x.ProgressPercentage,
-                                ViewOffset = x.ViewOffset,
-                                Duration = x.Duration,
-                                VideoDecision = x.VideoDecision
-                            }).ToList()
-                        }
-                    }
-                });
-
-                Thread.Sleep(5000);
+                        User = x.User,
+                        FullTitle = x.FullTitle,
+                        State = x.State,
+                        ProgressPercentage = x.ProgressPercentage,
+                        ViewOffset = x.ViewOffset,
+                        Duration = x.Duration,
+                        VideoDecision = x.VideoDecision
+                    }).ToList()
+                }
             }
-        }, CancellationToken.None);
-    }
-
-    public void OnStopping()
-    {
-        _isStarted = false;
-    }
-
-    public void OnStopped()
-    {
-        // Do nothing
+        }, snapshot.RecordedAt);
     }
 }

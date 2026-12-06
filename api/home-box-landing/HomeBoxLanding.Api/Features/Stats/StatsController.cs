@@ -1,3 +1,4 @@
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Core.Shell;
 using HomeBoxLanding.Api.Features.Stats.Types;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +19,7 @@ public class StatsController : ControllerBase
     [HttpGet]
     public StatsResponse Get()
     {
+        PollingDemand.Instance().RecordRequest();
         return _service.GetServerStats();
     }
 }

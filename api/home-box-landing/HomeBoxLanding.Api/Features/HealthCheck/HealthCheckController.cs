@@ -9,9 +9,26 @@ public class HealthCheckController : ControllerBase
 {
     private readonly HealthCheckService _service;
 
+    private readonly IHealthCheckHistoryRepository _historyRepository;
+
     public HealthCheckController(IHttpClientFactory httpClientFactory)
     {
-        _service = new HealthCheckService(httpClientFactory, new HealthCheckHistoryRepository());
+        _historyRepository = new HealthCheckHistoryRepository();
+        _service = new HealthCheckService(httpClientFactory, _historyRepository);
+    }
+
+    /// <summary>
+    /// The latest recorded result for every link in one response, so the page
+    /// does not need a request per link. Never runs a live check.
+    /// </summary>
+    [HttpGet("latest")]
+    public async Task<LatestHealthChecksResponse> GetLatest()
+    {
+        var records = await _historyRepository
+            .GetLatestForAllAsync(HttpContext.RequestAborted)
+            .ConfigureAwait(false);
+
+        return HealthCheckResults.ToResponse(records);
     }
 
     [HttpGet]

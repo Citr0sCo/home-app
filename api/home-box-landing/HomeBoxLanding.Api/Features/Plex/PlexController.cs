@@ -1,5 +1,7 @@
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Features.Links;
 using HomeBoxLanding.Api.Features.Plex.Types;
+using HomeBoxLanding.Api.Features.WebSockets.Types;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HomeBoxLanding.Api.Features.Plex;
@@ -18,6 +20,8 @@ public class PlexController : ControllerBase
     [HttpGet("activity")]
     public PlexActivityResponse GetActivity()
     {
-        return _service.GetActivity();
+        var snapshot = _service.GetLatestActivity();
+        SnapshotHeaders.Apply(Response, WebSocketKey.PlexActivity, snapshot.RecordedAt);
+        return snapshot.Value;
     }
 }

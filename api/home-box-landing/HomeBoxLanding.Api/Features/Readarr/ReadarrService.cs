@@ -1,5 +1,5 @@
 using HomeBoxLanding.Api.Features.Settings;
-using HomeBoxLanding.Api.Core.Events.Types;
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Features.Links;
 using HomeBoxLanding.Api.Features.Links.Types;
 using HomeBoxLanding.Api.Features.Readarr.Types;
@@ -8,12 +8,11 @@ using Newtonsoft.Json;
 
 namespace HomeBoxLanding.Api.Features.Readarr;
 
-public class ReadarrService : ISubscriber
+public class ReadarrService : DemandAwarePoller
 {
     private readonly LinksService _linksService;
-    private bool _isStarted = false;
 
-    public ReadarrService(LinksService linksService)
+    public ReadarrService(LinksService linksService, IPollingDemand? demand = null) : base(demand)
     {
         _linksService = linksService;
     }
@@ -110,48 +109,40 @@ public class ReadarrService : ISubscriber
         return parsedResponse ?? new List<ReadarrHealth>();
     }
 
-    public void OnStarted()
-    {
-        _isStarted = true;
+    protected override string PollerName => "Readarr";
 
-        Task.Run(() =>
+    public const string SnapshotKey = nameof(WebSocketKey.ReadarrActivity);
+
+    public Snapshot<ReadarrActivityResponse> GetLatestActivity()
+    {
+        Demand.RecordRequest();
+        return SnapshotStore.Shared.GetOrFetch(SnapshotKey, GetActivity);
+    }
+
+    protected override void Poll()
+    {
+        var activity = GetActivity();
+
+        var snapshot = SnapshotStore.Shared.Set(SnapshotKey, activity, DateTime.UtcNow);
+
+        WebSockets.WebSocketManager.Instance().SendToAllClients(WebSocketKey.ReadarrActivity, new
         {
-            while (_isStarted)
+            Response = new
             {
-                var activity = GetActivity();
-
-                WebSockets.WebSocketManager.Instance().SendToAllClients(WebSocketKey.ReadarrActivity, new
+                Data = new
                 {
-                    Response = new
+                    TotalNumberOfBooks = activity.TotalNumberOfBooks,
+                    TotalNumberOfQueuedBooks = activity.TotalNumberOfQueuedBooks,
+                    TotalMissingBooks = activity.TotalMissingBooks,
+                    Health = activity.Health.ConvertAll(x => new
                     {
-                        Data = new
-                        {
-                            TotalNumberOfBooks = activity.TotalNumberOfBooks,
-                            TotalNumberOfQueuedBooks = activity.TotalNumberOfQueuedBooks,
-                            TotalMissingBooks = activity.TotalMissingBooks,
-                            Health = activity.Health.ConvertAll(x => new
-                            {
-                                Source = x.Source,
-                                Type = x.Type,
-                                Message = x.Message,
-                                WikiUrl = x.WikiUrl
-                            })
-                        }
-                    }
-                });
-
-                Thread.Sleep(5000);
+                        Source = x.Source,
+                        Type = x.Type,
+                        Message = x.Message,
+                        WikiUrl = x.WikiUrl
+                    })
+                }
             }
-        }, CancellationToken.None);
-    }
-
-    public void OnStopping()
-    {
-        _isStarted = false;
-    }
-
-    public void OnStopped()
-    {
-        // Do nothing
+        }, snapshot.RecordedAt);
     }
 }

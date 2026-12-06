@@ -24,7 +24,9 @@ export class HeaderComponent implements OnInit, OnDestroy {
     @ViewChildren('searchResult')
     public searchResultElements!: QueryList<ElementRef<HTMLButtonElement>>;
 
-    public currentTime: Date = new Date();
+    // A signal, because Angular 22 components are OnPush by default and would
+    // not repaint for a field changed from a timer.
+    public currentTime: WritableSignal<Date> = signal<Date>(new Date());
     public webQuery: string = '';
     public isConnected: WritableSignal<boolean> = signal<boolean>(false);
     public isSearchOpen: WritableSignal<boolean> = signal<boolean>(false);
@@ -73,9 +75,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
                 })
         );
 
-        setInterval(() => {
-            this.currentTime = new Date();
-        }, 1000);
+        const clock = setInterval(() => this.currentTime.set(new Date()), 1000);
+        this._subscriptions.add(() => clearInterval(clock));
 
         this._webSocketService.send(WebSocketKey.Handshake, { Test: 'Hello World!' });
     }
@@ -84,13 +85,13 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
         let greeting = 'Welcome';
 
-        if (this.currentTime.getHours() < 12) {
+        if (this.currentTime().getHours() < 12) {
             greeting = 'Good Morning';
         }
-        if (this.currentTime.getHours() > 12) {
+        if (this.currentTime().getHours() > 12) {
             greeting = 'Good Afternoon';
         }
-        if (this.currentTime.getHours() > 18) {
+        if (this.currentTime().getHours() > 18) {
             greeting = 'Good Evening';
         }
 

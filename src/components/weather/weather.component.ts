@@ -1,5 +1,5 @@
 import { Component, Input, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
-import { catchError, EMPTY, Observable, Subject, switchMap, takeUntil, timer } from 'rxjs';
+import { catchError, EMPTY, finalize, Observable, Subject, switchMap, takeUntil, timer } from 'rxjs';
 import { WeatherService } from '../../services/weather-service/weather.service';
 import { IWeatherData } from '../../services/weather-service/types/weather-data.type';
 import { LocationService } from '../../services/location-service/location.service';
@@ -23,7 +23,7 @@ export class WeatherComponent implements OnInit, OnDestroy {
     @Input()
     public refreshCache: Subject<boolean> = new Subject<boolean>();
 
-    public isCheckingWeather: boolean = false;
+    public isCheckingWeather: WritableSignal<boolean> = signal<boolean>(false);
     public weather: WritableSignal<IWeatherData | null> = signal<IWeatherData | null>(null);
 
     public currentTime: Date = new Date();
@@ -97,19 +97,17 @@ export class WeatherComponent implements OnInit, OnDestroy {
     }
 
     public refreshWeather(): void {
-        this.isCheckingWeather = true;
+        this.isCheckingWeather.set(true);
 
         this._locationService.getCurrentLocation()
             .pipe(
                 switchMap((location) => this.handleWeatherErrors(
                     this._weatherService.getLiveWeather(location.latitude, location.longitude)
                 )),
-                takeUntil(this._destroy)
+                takeUntil(this._destroy),
+                finalize(() => this.isCheckingWeather.set(false))
             )
-            .subscribe({
-                next: (response) => this.weather.set(response),
-                complete: () => this.isCheckingWeather = false
-            });
+            .subscribe((response) => this.weather.set(response));
     }
 
     public ngOnDestroy() {

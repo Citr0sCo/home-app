@@ -84,7 +84,7 @@ describe('WeatherComponent', () => {
         createComponent();
         component.refreshWeather();
 
-        expect(component.isCheckingWeather).toBe(false);
+        expect(component.isCheckingWeather()).toBe(false);
         expect(component.weather()!.name).toBe('First');
     });
 });

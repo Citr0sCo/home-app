@@ -31,8 +31,8 @@
         }
       </div>
       <div class="o-grid__col o-grid__col--fixed text-right text-mobile-center">
-        <small class="text-highlight">{{ currentTime | date : 'EEEE, d MMM, y' }}</small>
-        {{ currentTime | date : 'HH:mm:ss' }}
+        <small class="text-highlight">{{ currentTime() | date : 'EEEE, d MMM, y' }}</small>
+        {{ currentTime() | date : 'HH:mm:ss' }}
       </div>
     </div>
   </div>

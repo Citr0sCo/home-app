@@ -11,17 +11,23 @@ namespace HomeBoxLanding.Api.Features.WebSockets;
 public interface IWebSocketManager : ISubscriber
 {
     void Add(Guid sessionId, InternalWebSocket socket);
-    void Send(Guid sessionId, WebSocketKey key, object data);
+    void Send(Guid sessionId, WebSocketKey key, object data, DateTime? recordedAt = null);
     void Receive(Guid sessionId, byte[] socketMessage, WebSocket webSocket);
     void Close(Guid sessionId);
-    void SendToAllClients(WebSocketKey key, object data);
+    void SendToAllClients(WebSocketKey key, object data, DateTime? recordedAt = null);
+    int ActiveClientCount();
     void CloseAll();
     CancellationToken CancellationToken();
 }
 
 public class WebSocketManager : IWebSocketManager
 {
+    // Messages that describe a moment in a process rather than current state
+    // are not replayed to clients that connect later.
+    private static readonly HashSet<WebSocketKey> TransientKeys = new() { WebSocketKey.DockerAppUpdateProgress };
+
     private readonly ConcurrentDictionary<Guid, InternalWebSocket> _clients;
+    private readonly ConcurrentDictionary<WebSocketKey, (object Data, DateTime RecordedAt)> _lastMessages = new();
     private static IWebSocketManager? _instance;
     private static bool _isRunning = true;
     private readonly CancellationTokenSource _cancellationTokenSource;
@@ -120,7 +126,7 @@ public class WebSocketManager : IWebSocketManager
         }
     }
 
-    public void Send(Guid sessionId, WebSocketKey key, object data)
+    public void Send(Guid sessionId, WebSocketKey key, object data, DateTime? recordedAt = null)
     {
         try
         {
@@ -130,7 +136,8 @@ public class WebSocketManager : IWebSocketManager
             var serializedMessage = JsonConvert.SerializeObject(new CommonSocketMessageResponse
             {
                 Key = key.ToString(),
-                Data = data
+                Data = data,
+                RecordedAt = recordedAt
             });
 
             Console.WriteLine(JsonConvert.SerializeObject(client));
@@ -180,10 +187,14 @@ public class WebSocketManager : IWebSocketManager
                 currentSessionId = sessionId;
             }
 
-            if (message?.Key == WebSocketKey.Handshake.ToString())
-                Send(currentSessionId, WebSocketKey.Handshake, currentSessionId);
-
             Update(currentSessionId, new InternalWebSocket(webSocket) { LastSeen = DateTime.UtcNow });
+
+            if (message?.Key == WebSocketKey.Handshake.ToString())
+            {
+                Send(currentSessionId, WebSocketKey.Handshake, currentSessionId);
+                ReplayLastMessages(currentSessionId);
+                Core.Polling.PollingDemand.Instance().Wake();
+            }
 
             Console.WriteLine("Received message from client:", JsonConvert.SerializeObject(message?.Data));
         }
@@ -242,10 +253,30 @@ public class WebSocketManager : IWebSocketManager
         }
     }
 
-    public void SendToAllClients(WebSocketKey key, object data)
+    public void SendToAllClients(WebSocketKey key, object data, DateTime? recordedAt = null)
     {
+        var timestamp = recordedAt ?? DateTime.UtcNow;
+
+        if (!TransientKeys.Contains(key))
+            _lastMessages[key] = (data, timestamp);
+
         foreach (var client in _clients.Keys)
-            Send(client, key, data);
+            Send(client, key, data, timestamp);
+    }
+
+    public int ActiveClientCount()
+    {
+        return _clients.Values.Count(client => client.IsOpen && !client.HasDisconnected());
+    }
+
+    /// <summary>
+    /// Sends a newly connected client the latest data for every widget, so it
+    /// can render straight away instead of waiting for the next poll.
+    /// </summary>
+    private void ReplayLastMessages(Guid sessionId)
+    {
+        foreach (var (key, message) in _lastMessages)
+            Send(sessionId, key, message.Data, message.RecordedAt);
     }
 
     public void CloseAll()
