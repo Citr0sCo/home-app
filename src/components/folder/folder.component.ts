@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, signal, WritableSignal } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, signal, Signal, WritableSignal } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { Subject, takeUntil } from 'rxjs';
 import { CdkDrag, CdkDragDrop } from '@angular/cdk/drag-drop';
@@ -50,7 +50,7 @@ export class FolderComponent implements OnInit, OnDestroy {
     public isEditModeEnabled: WritableSignal<boolean> = signal<boolean>(false);
 
     @Input()
-    public allStats: WritableSignal<Array<IStatModel>> = signal<Array<IStatModel>>(new Array<IStatModel>());
+    public allStats: Signal<Array<IStatModel>> = signal<Array<IStatModel>>(new Array<IStatModel>());
 
     @Input()
     public showWidgets: WritableSignal<boolean> = signal<boolean>(false);

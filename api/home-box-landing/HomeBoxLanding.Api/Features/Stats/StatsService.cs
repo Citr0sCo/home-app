@@ -1,6 +1,7 @@
 using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Core.Shell;
 using HomeBoxLanding.Api.Core.Types;
+using HomeBoxLanding.Api.Features.ContainerUsage;
 using HomeBoxLanding.Api.Features.Stats.Types;
 using HomeBoxLanding.Api.Features.WebSockets.Types;
 using Newtonsoft.Json;
@@ -13,13 +14,16 @@ public class StatsService : DemandAwarePoller
     private readonly IStatsServiceCache _cacheService;
     private readonly IShellService _shellService;
     private readonly int _cpuCount;
+    private readonly Func<string?> _hostsSetting;
 
     public StatsService(
         IShellService shellService,
         IStatsServiceCache cacheService,
         int? cpuCount = null,
-        IPollingDemand? demand = null) : base(demand)
+        IPollingDemand? demand = null,
+        Func<string?>? hostsSetting = null) : base(demand)
     {
+        _hostsSetting = hostsSetting ?? DockerHosts.ReadSetting;
         _shellService = shellService;
         _cacheService = cacheService;
         _cpuCount = cpuCount ?? Math.Max(Environment.ProcessorCount, 1);
@@ -29,6 +33,11 @@ public class StatsService : DemandAwarePoller
 
     protected override void Poll()
     {
+        // Once docker hosts are set up, the proxy on home-app's own host feeds
+        // the top bar and the flaky host pipe is not used.
+        if (ContainerUsageService.SuppliesServerStats(_hostsSetting()))
+            return;
+
         var stats = GetServerStats(true);
         WebSocketManager.Instance().SendToAllClients(WebSocketKey.ServerStats, stats);
     }
@@ -37,6 +46,9 @@ public class StatsService : DemandAwarePoller
     {
         if (_cacheService.GetStats() != null && !forceCheck)
             return _cacheService.GetStats() ?? new StatsResponse();
+
+        if (!forceCheck && ContainerUsageService.SuppliesServerStats(_hostsSetting()))
+            return new StatsResponse();
 
         var response = new StatsResponse();
 

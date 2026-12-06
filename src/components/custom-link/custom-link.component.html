@@ -101,8 +101,8 @@
                     <select class="form-control mt-1" formControlName="containerName" aria-label="Docker container" title="Docker container whose CPU and memory this link shows">
                         <option value="">Match container by name ({{ automaticContainerName() ?? 'no match' }})</option>
                         <option [value]="noContainer">Not a container</option>
-                        @for (name of containerOptions(); track name) {
-                            <option [value]="name">{{ name }}</option>
+                        @for (option of containerOptions(); track option.name) {
+                            <option [value]="option.name">{{ option.label }}</option>
                         }
                     </select>
                     @if (logoUpdated()) {

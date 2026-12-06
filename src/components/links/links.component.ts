@@ -1,4 +1,4 @@
-import { Component, HostListener, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
+import { Component, computed, HostListener, OnDestroy, OnInit, Signal, signal, WritableSignal } from '@angular/core';
 import { BehaviorSubject, Subject, switchMap, takeUntil } from 'rxjs';
 import { LinkService } from '../../services/link-service/link.service';
 import { IStatResponse } from '../../services/stats-service/types/stat.response';
@@ -11,6 +11,8 @@ import { IColumn } from '../../services/link-service/types/column.type';
 import { CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { ILink } from '../../services/link-service/types/link.type';
 import { ColumnItems } from '../../services/link-service/column-items';
+import { ContainerUsageService } from '../../services/container-usage-service/container-usage.service';
+import { ContainerUsageMapper } from '../../services/container-usage-service/container-usage.mapper';
 
 @Component({
     selector: 'links',
@@ -26,6 +28,14 @@ export class LinksComponent implements OnInit, OnDestroy {
     public builds: Array<IBuild> = [];
     public isEditModeEnabled: WritableSignal<boolean> = signal<boolean>(false);
     public allStats: WritableSignal<Array<IStatModel>> = signal<Array<IStatModel>>(new Array<IStatModel>());
+    /**
+     * What link cards show usage from: every docker host's containers once
+     * hosts are set up on the settings page, otherwise this host's.
+     */
+    public linkStats: Signal<Array<IStatModel>> = computed(() => {
+        const usage = this._containerUsageService.usage();
+        return usage?.isConfigured ? ContainerUsageMapper.toStatModels(usage.containers) : this.allStats();
+    });
     public refreshCache: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
     public showWidgets: WritableSignal<boolean> = signal<boolean>(false);
     public hasDifferentLinks: WritableSignal<boolean> = signal<boolean>(false);
@@ -33,11 +43,13 @@ export class LinksComponent implements OnInit, OnDestroy {
     private readonly _linkService: LinkService;
     private readonly _statService: StatService;
     private readonly _webSocketService: WebSocketService;
+    private readonly _containerUsageService: ContainerUsageService;
     private readonly _destroy: Subject<void> = new Subject();
 
-    constructor(linkService: LinkService, statService: StatService) {
+    constructor(linkService: LinkService, statService: StatService, containerUsageService: ContainerUsageService) {
         this._linkService = linkService;
         this._statService = statService;
+        this._containerUsageService = containerUsageService;
         this._webSocketService = WebSocketService.instance();
     }
 
@@ -53,6 +65,13 @@ export class LinksComponent implements OnInit, OnDestroy {
             .subscribe((response: IStatResponse | null) => {
                 this.allStats.set(response?.stats ?? new Array<IStatModel>());
             });
+
+        this._containerUsageService.listen();
+        this._containerUsageService.refresh()
+            .pipe(takeUntil(this._destroy))
+            .subscribe({ error: () => undefined });
+
+        this._linkService.trackColumns(this.columns);
 
         this._linkService.getAllColumns()
             .pipe(takeUntil(this._destroy))

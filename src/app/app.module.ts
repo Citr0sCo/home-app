@@ -14,6 +14,8 @@ import { LinkRepository } from '../services/link-service/link.repository';
 import { CustomLinkComponent } from '../components/custom-link/custom-link.component';
 import { StatService } from '../services/stats-service/stat.service';
 import { StatRepository } from '../services/stats-service/stat.repository';
+import { ContainerUsageService } from '../services/container-usage-service/container-usage.service';
+import { ContainerUsageRepository } from '../services/container-usage-service/container-usage.repository';
 import { PlexService } from '../services/plex-service/plex.service';
 import { PlexRepository } from '../services/plex-service/plex.repository';
 import { BuildService } from '../services/build-service/build.service';
@@ -138,6 +140,8 @@ import { TautulliRepository } from '../services/tautulli-service/tautulli.reposi
         LinkRepository,
         StatService,
         StatRepository,
+        ContainerUsageService,
+        ContainerUsageRepository,
         PlexService,
         PlexRepository,
         BuildService,
