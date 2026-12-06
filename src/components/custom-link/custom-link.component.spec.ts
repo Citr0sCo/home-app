@@ -141,7 +141,7 @@ describe('CustomLinkComponent', () => {
             const component = createWithStats('Grafana', null);
             component.stats = signal<Array<IStatModel>>([{ ...usage('sonarr_sonarr'), nodes: ['docker-swarm-02'] }]);
 
-            expect(component.containerOptions()).toEqual([{ name: 'sonarr_sonarr', label: 'sonarr_sonarr · docker-swarm-02' }]);
+            expect(component.containerOptions()).toEqual([{ name: 'sonarr_sonarr', label: 'sonarr_sonarr · docker-swarm-02', group: 'container' }]);
         });
 
         it('leaves out containers other links already show', () => {
@@ -159,12 +159,76 @@ describe('CustomLinkComponent', () => {
             expect(names(component)).toEqual(['immich_server']);
         });
 
+        describe('stacks', () => {
+            const member = (name: string, stack: string, node: string): IStatModel => ({ ...usage(name), stack, nodes: [node] });
+            const immich = [
+                member('immich_server', 'immich', 'docker-swarm-01'),
+                member('immich_redis', 'immich', 'docker-swarm-02'),
+                member('immich_machine_learning', 'immich', 'docker-swarm-01'),
+                member('sonarr_sonarr', 'sonarr', 'docker-swarm-02')
+            ];
+
+            const withLinks = (component: CustomLinkComponent, ...links: Array<Partial<ILink>>): void => {
+                linkService.trackColumns(signal<Array<IColumn>>([{
+                    identifier: 'column-id',
+                    links: [component.item!, ...links.map((link) => ({ name: 'Other', containerName: null, ...link } as ILink))],
+                    folders: []
+                } as unknown as IColumn]));
+            };
+
+            it('offers a stack of several containers with its node list, but not a stack of one', () => {
+                const component = createWithStats('Grafana', null);
+                component.stats = signal<Array<IStatModel>>(immich);
+                withLinks(component);
+
+                expect(component.optionsIn(component.containerOptions(), 'stack')).toEqual([{
+                    name: 'stack:immich',
+                    label: 'immich (3 containers) · docker-swarm-01, docker-swarm-02',
+                    group: 'stack'
+                }]);
+            });
+
+            it('shows the total of the stack picked for the link', () => {
+                const component = createWithStats('Photos', 'stack:immich');
+                component.stats = signal<Array<IStatModel>>(immich);
+
+                const total = component.containerStats()!;
+                expect(total.cpuUsage.percentage).toBe(3);
+                expect(total.members).toEqual(['immich_machine_learning', 'immich_redis', 'immich_server']);
+                expect(component.describeUsage(total)).toContain('Stack immich (immich_machine_learning, immich_redis, immich_server)');
+            });
+
+            it('hides a stack picked for another link, and its containers', () => {
+                const component = createWithStats('Grafana', null);
+                component.stats = signal<Array<IStatModel>>(immich);
+                withLinks(component, { identifier: 'photos', containerName: 'stack:immich' }, { identifier: 'tv', name: 'Sonarr' });
+
+                expect(names(component)).toEqual([]);
+            });
+
+            it('hides a stack when one of its containers is shown on another link', () => {
+                const component = createWithStats('Grafana', null);
+                component.stats = signal<Array<IStatModel>>(immich);
+                withLinks(component, { identifier: 'redis', containerName: 'immich_redis' });
+
+                expect(names(component)).toEqual(['immich_machine_learning', 'immich_server', 'sonarr_sonarr']);
+            });
+
+            it('keeps the stack picked for this link', () => {
+                const component = createWithStats('Photos', 'stack:immich');
+                component.stats = signal<Array<IStatModel>>(immich);
+                withLinks(component);
+
+                expect(names(component)).toContain('stack:immich');
+            });
+        });
+
         it('keeps a saved swarm task name selected under its service', () => {
             const component = createWithStats('Sonarr', 'sonarr_sonarr.1.k3j9x0abcdefghijklmnopqrs');
             component.stats = signal<Array<IStatModel>>([usage('sonarr_sonarr')]);
 
             expect(component.containerOptions()).toEqual([
-                { name: 'sonarr_sonarr.1.k3j9x0abcdefghijklmnopqrs', label: 'sonarr_sonarr' }
+                { name: 'sonarr_sonarr.1.k3j9x0abcdefghijklmnopqrs', label: 'sonarr_sonarr', group: 'container' }
             ]);
             expect(component.containerStats()?.name).toBe('sonarr_sonarr');
         });
