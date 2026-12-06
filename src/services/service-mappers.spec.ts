@@ -160,7 +160,7 @@ describe('service mappers', () => {
     it('maps links, folders, columns, and their API representations', () => {
         const apiLink = {
             Identifier: 'link-1',
-            containerName: 'container',
+            ContainerName: 'container',
             Name: 'Dashboard',
             Url: 'https://example.test',
             Host: 'example.test',

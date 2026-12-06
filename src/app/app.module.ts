@@ -7,7 +7,6 @@ import { WeatherService } from '../services/weather-service/weather.service';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { pendingRequestCancellationInterceptor } from '../services/pending-request-cancellation.interceptor';
 import { snapshotFreshnessInterceptor } from '../services/snapshot-freshness.interceptor';
-import { DataFreshnessComponent } from '../components/data-freshness/data-freshness.component';
 import { LinkService } from '../services/link-service/link.service';
 import { UrlHealthCheckerComponent } from '../components/url-health-checker/url-health-checker.component';
 import { LocationService } from '../services/location-service/location.service';
@@ -113,8 +112,7 @@ import { TautulliRepository } from '../services/tautulli-service/tautulli.reposi
         UptimeKumaDetailsComponent,
         QBitTorrentDetailsComponent,
         TautulliDetailsComponent,
-        WidgetSkeletonComponent,
-        DataFreshnessComponent
+        WidgetSkeletonComponent
     ],
     bootstrap: [AppComponent],
     imports: [BrowserModule,

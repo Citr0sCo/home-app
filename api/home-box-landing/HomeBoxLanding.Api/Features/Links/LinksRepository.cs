@@ -103,6 +103,7 @@ public class LinksRepository : ILinksRepository
                     var linkRecord = new LinkRecord
                     {
                         Identifier = link.Identifier ?? Guid.NewGuid(),
+                        ContainerName = LinkContainer.Normalise(link.ContainerName),
                         Name = link.Name,
                         Url = link.Url,
                         Host = link.Host,
@@ -152,6 +153,7 @@ public class LinksRepository : ILinksRepository
                 var linkRecord = new LinkRecord
                 {
                     Identifier = Guid.NewGuid(),
+                    ContainerName = LinkContainer.Normalise(link.ContainerName),
                     Name = link.Name,
                     Url = link.Url,
                     Host = link.Host,
@@ -238,6 +240,10 @@ public class LinksRepository : ILinksRepository
 
                 if (link.IsSecure != linkRecord.IsSecure)
                     linkRecord.IsSecure = link.IsSecure;
+
+                // Every caller sends the whole link, so an empty value clears the
+                // choice and the link goes back to matching by name.
+                linkRecord.ContainerName = LinkContainer.Normalise(link.ContainerName);
 
                 if (link.FolderId != linkRecord.FolderIdentifier)
                     linkRecord.FolderIdentifier = link.FolderId;

@@ -1,6 +1,7 @@
 import { Observable, of, Subject } from 'rxjs';
 import { HealthCheckService, IHealthCheckResult } from '../../services/healthcheck-service/healthcheck.service';
 import { UrlHealthCheckerComponent } from './url-health-checker.component';
+import { DataFreshness } from '../../core/data-freshness';
 
 describe('UrlHealthCheckerComponent', () => {
 
@@ -70,5 +71,37 @@ describe('UrlHealthCheckerComponent', () => {
 
         expect(watch).not.toHaveBeenCalled();
         expect(component.status()).toBe('up');
+    });
+
+    describe('tooltip', () => {
+        afterEach(() => {
+            DataFreshness.reset();
+            vi.useRealTimers();
+        });
+
+        it('shows only the status for a link without a widget', () => {
+            const component = createComponent({ watch: () => of(result(200)), check: vi.fn() }, 'link-id');
+            component.ngOnInit();
+
+            expect(component.tooltip()).toBe('Service is reachable.');
+        });
+
+        it('adds how old the widget data is when hovered', () => {
+            vi.useFakeTimers();
+            vi.setSystemTime(new Date('2026-12-06T12:02:00Z'));
+            DataFreshness.record('PlexActivity', new Date('2026-12-06T12:00:00Z'));
+
+            const component = createComponent({ watch: () => of(result(200)), check: vi.fn() }, 'link-id');
+            component.freshnessKey = 'PlexActivity';
+            component.ngOnInit();
+            component.refreshTooltip();
+
+            expect(component.tooltip()).toBe('Service is reachable.\nWidget data updated 2 minutes ago');
+
+            vi.setSystemTime(new Date('2026-12-06T12:05:00Z'));
+            component.refreshTooltip();
+
+            expect(component.tooltip()).toBe('Service is reachable.\nWidget data updated 5 minutes ago (overdue)');
+        });
     });
 });

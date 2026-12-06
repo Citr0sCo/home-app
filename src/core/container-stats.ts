@@ -25,6 +25,30 @@ export const findContainerStats = (linkName: string | null | undefined, stats: A
     return partial.length === 1 ? partial[0] : null;
 };
 
+/** Stored as a link's container for a link that is not a docker container. */
+export const NO_CONTAINER = '__none__';
+
+/**
+ * Finds the container behind a link: the one picked for it in the edit form,
+ * none for a link marked as not a container, otherwise one matched by name.
+ */
+export const resolveContainerStats = (
+    link: { name: string | null | undefined; containerName?: string | null } | null | undefined,
+    stats: Array<IStatModel>
+): IStatModel | null => {
+    const chosen = link?.containerName?.trim();
+
+    if (chosen === NO_CONTAINER) {
+        return null;
+    }
+
+    if (chosen) {
+        return stats.find((stat) => stat.name.toLowerCase() === chosen.toLowerCase()) ?? null;
+    }
+
+    return findContainerStats(link?.name, stats);
+};
+
 export const formatBytes = (bytes: number): string => {
     if (!Number.isFinite(bytes) || bytes <= 0) {
         return '0 MB';

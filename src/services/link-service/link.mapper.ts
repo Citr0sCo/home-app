@@ -9,7 +9,7 @@ export class LinkMapper {
     public static mapSingle(link: any): ILink {
         return {
             identifier: link.Identifier,
-            containerName: link.containerName,
+            containerName: link.ContainerName ?? null,
             name: link.Name,
             url: link.Url,
             host: link.Host,

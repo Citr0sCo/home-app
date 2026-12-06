@@ -5,6 +5,12 @@ namespace HomeBoxLanding.Api.Features.Links.Types;
 public class Link
 {
     public Guid? Identifier { get; set; }
+    /// <summary>
+    /// The docker container whose usage the link shows: null to match one by
+    /// the link's name, <see cref="LinkContainer.None"/> for a link that is
+    /// not a container.
+    /// </summary>
+    public string? ContainerName { get; set; }
     public string? Name { get; set; }
     public string? Url { get; set; }
     public string? Host { get; set; }
