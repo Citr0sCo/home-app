@@ -1,6 +1,7 @@
 using HomeBoxLanding.Api.Data;
 using HomeBoxLanding.Api.Features.Columns;
 using HomeBoxLanding.Api.Features.Columns.Types;
+using HomeBoxLanding.Api.Features.Folders.Types;
 using HomeBoxLanding.Api.Features.Links;
 using HomeBoxLanding.Api.Features.Links.Types;
 using Microsoft.Data.Sqlite;
@@ -186,6 +187,113 @@ public class LinksRepositoryTests
         var updatedLink = await resultContext.Links.SingleAsync();
         Assert.That(updatedLink.Identifier, Is.EqualTo(linkIdentifier));
         Assert.That(updatedLink.Url, Is.EqualTo("https://new.example.com"));
+    }
+
+    [Test]
+    public async Task ImportColumns_KeepsEveryLinksContainerChoice()
+    {
+        var columnIdentifier = Guid.NewGuid();
+
+        var response = await new ColumnsRepository().Import(new ImportColumnsRequest
+        {
+            Columns =
+            [
+                new Column
+                {
+                    Identifier = columnIdentifier,
+                    Name = "Services",
+                    Icon = "server",
+                    SortOrder = 0,
+                    Links =
+                    [
+                        ImportedLink("Qbittorrent", "qbittorrent@docker-local", columnIdentifier),
+                        ImportedLink("Immich", "stack:immich", columnIdentifier),
+                        ImportedLink("Router", LinkContainer.None, columnIdentifier),
+                        ImportedLink("Plex", "  plex@docker-nas  ", columnIdentifier),
+                        ImportedLink("Matched by name", null, columnIdentifier)
+                    ],
+                    Folders =
+                    [
+                        new Folder
+                        {
+                            Identifier = Guid.NewGuid(),
+                            Name = "Media",
+                            Icon = "folder",
+                            SortOrder = 0,
+                            ColumnId = columnIdentifier,
+                            Links = [ImportedLink("Radarr", "radarr@docker-nas", columnIdentifier)]
+                        }
+                    ]
+                }
+            ]
+        });
+
+        Assert.That(response.HasError, Is.False);
+
+        await using var context = new DatabaseContext();
+        var containers = (await context.Links.ToListAsync()).ToDictionary(x => x.Name!, x => x.ContainerName);
+
+        Assert.That(containers["Qbittorrent"], Is.EqualTo("qbittorrent@docker-local"));
+        Assert.That(containers["Immich"], Is.EqualTo("stack:immich"));
+        Assert.That(containers["Router"], Is.EqualTo(LinkContainer.None));
+        Assert.That(containers["Plex"], Is.EqualTo("plex@docker-nas"));
+        Assert.That(containers["Matched by name"], Is.Null);
+        Assert.That(containers["Radarr"], Is.EqualTo("radarr@docker-nas"));
+    }
+
+    [Test]
+    public async Task ImportLinks_KeepsEveryLinksContainerChoice()
+    {
+        var columnIdentifier = Guid.NewGuid();
+
+        await using (var setupContext = new DatabaseContext())
+        {
+            setupContext.Add(new ColumnRecord
+            {
+                Identifier = columnIdentifier,
+                Name = "Services",
+                Icon = "server",
+                SortOrder = 0
+            });
+            await setupContext.SaveChangesAsync();
+        }
+
+        var response = await new LinksRepository().ImportLinks(new ImportLinksRequest
+        {
+            Links =
+            [
+                ImportedLink("Sonarr", "sonarr@docker-local", columnIdentifier),
+                ImportedLink("Immich", "stack:immich", columnIdentifier),
+                ImportedLink("Router", LinkContainer.None, columnIdentifier),
+                ImportedLink("Matched by name", "   ", columnIdentifier)
+            ]
+        });
+
+        Assert.That(response.HasError, Is.False);
+
+        await using var context = new DatabaseContext();
+        var containers = (await context.Links.ToListAsync()).ToDictionary(x => x.Name!, x => x.ContainerName);
+
+        Assert.That(containers["Sonarr"], Is.EqualTo("sonarr@docker-local"));
+        Assert.That(containers["Immich"], Is.EqualTo("stack:immich"));
+        Assert.That(containers["Router"], Is.EqualTo(LinkContainer.None));
+        Assert.That(containers["Matched by name"], Is.Null);
+    }
+
+    private static Link ImportedLink(string name, string? containerName, Guid columnIdentifier)
+    {
+        return new Link
+        {
+            Identifier = Guid.NewGuid(),
+            ContainerName = containerName,
+            Name = name,
+            Url = $"https://{name}.example.com",
+            Host = $"{name}.example.com",
+            Port = 443,
+            IsSecure = true,
+            SortOrder = 0,
+            ColumnId = columnIdentifier
+        };
     }
 
     private static void DeleteDatabase()

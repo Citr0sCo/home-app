@@ -35,12 +35,18 @@ export class LinkMapper {
             Url: link.url,
             Host: link.host,
             Port: link.port,
-            IsSecure: link.isSecure ?? link.url.toLowerCase().startsWith('https://'),
+            IsSecure: link.isSecure ?? LinkMapper.isSecureUrl(link.url),
             IconUrl: link.iconUrl,
             SortOrder: link.sortOrder,
             ColumnId: link.columnId,
             FolderId: link.folderId,
             Category: link.category
         };
+    }
+
+    // A link's url is nullable on the API, and an import file can hold one
+    // saved without it, so infer the flag without reading into nothing.
+    private static isSecureUrl(url: string | null | undefined): boolean {
+        return (url ?? '').toLowerCase().startsWith('https://');
     }
 }
