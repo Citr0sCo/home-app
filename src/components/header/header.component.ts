@@ -120,7 +120,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
     }
 
     public updateSearchResults(): void {
-        this.searchResults.set(findLinkSearchResults(this._columns, this.webQuery));
+        this.searchResults.set(findLinkSearchResults(this.searchableColumns(), this.webQuery));
         this.selectedResultIndex.set(-1);
     }
 
@@ -199,8 +199,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
         }
 
         const image = event.target as HTMLImageElement;
-        if (result.link.iconUrl.indexOf('https://cdn.jsdelivr.net/') === -1) {
-            result.link.iconUrl = `https://cdn.jsdelivr.net/gh/selfhst/icons/png/${result.link.name.replace(/\s+/g, '-').toLowerCase()}.png`;
+        if ((result.link.iconUrl ?? '').indexOf('https://cdn.jsdelivr.net/') === -1) {
+            result.link.iconUrl = `https://cdn.jsdelivr.net/gh/selfhst/icons/png/${(result.link.name ?? '').replace(/\s+/g, '-').toLowerCase()}.png`;
             image.src = result.link.iconUrl;
             return;
         }
@@ -257,6 +257,16 @@ export class HeaderComponent implements OnInit, OnDestroy {
         viewport.removeEventListener('resize', this.syncSearchViewport);
         viewport.removeEventListener('scroll', this.syncSearchViewport);
         this._isTrackingSearchViewport = false;
+    }
+
+    /**
+     * The dashboard's live columns while it is on screen, so links added since
+     * this header was created are searchable; the cached snapshot read at
+     * startup otherwise, for the pages that show no dashboard.
+     */
+    private searchableColumns(): Array<IColumn> {
+        const trackedColumns = this._linkService.trackedColumns();
+        return trackedColumns.length > 0 ? trackedColumns : this._columns;
     }
 
     private openSelectedResult(): void {

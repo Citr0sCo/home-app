@@ -58,4 +58,19 @@ describe('link search', () => {
     it('returns no links when the query is not reasonably close', () => {
         expect(findLinkSearchResults(columns, 'calendar')).toEqual([]);
     });
+
+    it('still searches the other links when one was saved without a url', () => {
+        const linkWithoutUrl = { ...createLink('Nextcloud', 3), url: null as unknown as string };
+        const columnsWithGaps: Array<IColumn> = [{ ...columns[0], links: [...columns[0].links, linkWithoutUrl] }];
+
+        expect(findLinkSearchResults(columnsWithGaps, 'pihole').map((result) => result.link!.name)).toEqual(['Pihole']);
+        expect(findLinkSearchResults(columnsWithGaps, 'nextcloud').map((result) => result.link!.name)).toEqual(['Nextcloud']);
+    });
+
+    it('leaves a link saved without a name out of the matches', () => {
+        const linkWithoutName = { ...createLink('Plex', 3), identifier: 'no-name', name: null as unknown as string };
+        const columnsWithGaps: Array<IColumn> = [{ ...columns[0], links: [...columns[0].links, linkWithoutName] }];
+
+        expect(findLinkSearchResults(columnsWithGaps, 'pi').map((result) => result.link!.name)).toEqual(['Pihole']);
+    });
 });
