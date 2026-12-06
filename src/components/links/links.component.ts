@@ -24,7 +24,6 @@ export class LinksComponent implements OnInit, OnDestroy {
 
     public columns: WritableSignal<Array<IColumn>> = signal<Array<IColumn>>([]);
 
-    public currentTime: Date = new Date();
     public builds: Array<IBuild> = [];
     public isEditModeEnabled: WritableSignal<boolean> = signal<boolean>(false);
     public allStats: WritableSignal<Array<IStatModel>> = signal<Array<IStatModel>>(new Array<IStatModel>());
@@ -84,10 +83,6 @@ export class LinksComponent implements OnInit, OnDestroy {
             this.showWidgets.set(showWidgets === 'true');
             localStorage.setItem('showWidgets', this.showWidgets().toString());
         }
-
-        setInterval(() => {
-            this.currentTime = new Date();
-        }, 1000);
 
         this._webSocketService.send(WebSocketKey.Handshake, { Test: 'Hello World!' });
 
