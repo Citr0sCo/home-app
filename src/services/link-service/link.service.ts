@@ -220,7 +220,7 @@ export class LinkService {
 
         return Object.fromEntries(entries
             .filter(([key, item]) => item !== null && item !== undefined &&
-                !['health', 'lastclickedat', 'lastaccessedat', 'containername'].includes(key.toLowerCase()))
+                !['health', 'lastclickedat', 'lastaccessedat'].includes(key.toLowerCase()))
             .sort(([left], [right]) => left.localeCompare(right))
             .map(([key, item]) => [key, this.normalizeConfiguration(item)]));
     }

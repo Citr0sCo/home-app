@@ -7,7 +7,7 @@ import { IStatModel } from '../../services/stats-service/types/stat-model.type';
 import { IColumn } from '../../services/link-service/types/column.type';
 import { PendingRequestCancellationService } from '../../services/pending-request-cancellation.service';
 import { WebSocketKey } from '../../services/websocket-service/types/web-socket.key';
-import { findContainerStats, formatBytes } from '../../core/container-stats';
+import { findContainerStats, formatBytes, NO_CONTAINER, resolveContainerStats } from '../../core/container-stats';
 
 @Component({
     selector: 'custom-link',
@@ -16,6 +16,8 @@ import { findContainerStats, formatBytes } from '../../core/container-stats';
     standalone: false
 })
 export class CustomLinkComponent implements OnInit, OnDestroy {
+
+    public readonly noContainer: string = NO_CONTAINER;
 
     @Input()
     public column: IColumn | null = null;
@@ -57,7 +59,8 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
         url: new FormControl('', Validators.required),
         host: new FormControl('', Validators.required),
         port: new FormControl('', Validators.required),
-        iconUrl: new FormControl('', Validators.required)
+        iconUrl: new FormControl('', Validators.required),
+        containerName: new FormControl('')
     });
 
     private readonly _linkService: LinkService;
@@ -76,7 +79,8 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
             url: new FormControl(this.item!.url, Validators.required),
             host: new FormControl(this.item!.host, Validators.required),
             port: new FormControl(this.item!.port, Validators.required),
-            iconUrl: new FormControl(this.item!.iconUrl, Validators.required)
+            iconUrl: new FormControl(this.item!.iconUrl, Validators.required),
+            containerName: new FormControl(this.item!.containerName ?? '')
         });
     }
 
@@ -98,9 +102,29 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
         }
     }
 
-    /** CPU and memory of the container behind this link, if one matches its name. */
+    /** CPU and memory of the container behind this link, if it has one. */
     public containerStats(): IStatModel | null {
-        return findContainerStats(this.item?.name, this.stats());
+        return resolveContainerStats(this.item, this.stats());
+    }
+
+    /**
+     * Running containers to pick from, plus the one saved for this link if it
+     * is not running right now, so saving the form never drops it.
+     */
+    public containerOptions(): Array<string> {
+        const names = this.stats().map((stat) => stat.name);
+        const saved = this.item?.containerName;
+
+        if (saved && saved !== NO_CONTAINER && !names.some((name) => name.toLowerCase() === saved.toLowerCase())) {
+            names.push(saved);
+        }
+
+        return names.sort((left, right) => left.localeCompare(right));
+    }
+
+    /** The container that matching by name would pick, shown on the automatic option. */
+    public automaticContainerName(): string | null {
+        return findContainerStats(this.item?.name, this.stats())?.name ?? null;
     }
 
     public formatUsage(usage: IStatModel): string {
@@ -175,7 +199,7 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
 
         this._linkService.updateLink({
             identifier: this.item!.identifier,
-            containerName: this.item!.containerName,
+            containerName: this.form.get('containerName')!.value || null,
             name: this.form.get('name')!.value,
             url: this.form.get('url')!.value,
             host: this.form.get('host')!.value,

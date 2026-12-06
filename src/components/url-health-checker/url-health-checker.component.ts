@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnDestroy, OnInit, Output, signal, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, EventEmitter, Input, OnDestroy, OnInit, Output, Signal, signal, WritableSignal } from '@angular/core';
+import { DataFreshness, describeAge } from '../../core/data-freshness';
 import { finalize, first, Subject, takeUntil } from 'rxjs';
 import { HealthCheckService, IHealthCheckResult } from '../../services/healthcheck-service/healthcheck.service';
 
@@ -23,6 +24,12 @@ export class UrlHealthCheckerComponent implements OnInit, OnDestroy {
     @Input()
     public linkReference: string | null = null;
 
+    /** The feed behind the link's widget, whose age the tooltip shows. */
+    @Input()
+    public set freshnessKey(key: string | null) {
+        this._freshnessKey.set(key);
+    }
+
     @Output()
     public statusChanged: EventEmitter<string> = new EventEmitter<string>();
 
@@ -35,6 +42,22 @@ export class UrlHealthCheckerComponent implements OnInit, OnDestroy {
     public responseTime: WritableSignal<number> = signal<number>(0);
 
     public isLoading: WritableSignal<boolean> = signal<boolean>(true);
+
+    /** The status, and how old the widget's data is, read when the pointer arrives. */
+    public readonly tooltip: Signal<string> = computed(() => {
+        const key = this._freshnessKey();
+        const recordedAt = key ? DataFreshness.recordedAt(key)() : null;
+
+        if (!recordedAt) {
+            return this.statusDescription();
+        }
+
+        const stale = DataFreshness.isStale(recordedAt, this._hoveredAt()) ? ' (overdue)' : '';
+        return `${this.statusDescription()}\nWidget data updated ${describeAge(recordedAt, this._hoveredAt())}${stale}`;
+    });
+
+    private readonly _freshnessKey: WritableSignal<string | null> = signal<string | null>(null);
+    private readonly _hoveredAt: WritableSignal<number> = signal<number>(Date.now());
 
     private readonly _destroy: Subject<void> = new Subject();
     private _isLiveCheckRequested = false;
@@ -64,6 +87,10 @@ export class UrlHealthCheckerComponent implements OnInit, OnDestroy {
                     this.runLiveCheck();
                 }
             });
+    }
+
+    public refreshTooltip(): void {
+        this._hoveredAt.set(Date.now());
     }
 
     public determineResponseTime(responseTime: number): string {

@@ -9,6 +9,7 @@ public class LinkMapper
         return new Link
         {
             Identifier = record.Identifier,
+            ContainerName = record.ContainerName,
             Name = record.Name,
             IconUrl = record.IconUrl,
             IsSecure = record.IsSecure,
