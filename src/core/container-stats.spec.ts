@@ -1,4 +1,4 @@
-import { assignedContainerNames, findContainerStats, formatBytes, NO_CONTAINER, resolveContainerStats, stackStats } from './container-stats';
+import { assignedContainerNames, displayName, findContainerStats, formatBytes, NO_CONTAINER, resolveContainerStats, stackStats } from './container-stats';
 import { IStatModel } from '../services/stats-service/types/stat-model.type';
 
 const stat = (name: string): IStatModel => ({
@@ -119,6 +119,48 @@ describe('stacks', () => {
         const links = [{ identifier: 'a', name: 'Photos', containerName: 'stack:immich' }];
 
         expect([...assignedContainerNames(links, stats, null)].sort()).toEqual(['immich_redis', 'immich_server']);
+    });
+});
+
+describe('containers on more than one machine', () => {
+    const standalone = (name: string, stack: string | null, machine: string): IStatModel => ({
+        ...stat(`${name}@${machine}`),
+        stack: stack ? `${stack}@${machine}` : null,
+        nodes: [machine]
+    });
+    const stats = [
+        standalone('beszel-agent', 'beszel-agent', 'docker-local'),
+        standalone('beszel-agent', 'beszel-agent', 'open-hands'),
+        standalone('qbittorrent', 'gluetun', 'docker-local'),
+        standalone('gluetun', 'gluetun', 'docker-local'),
+        { ...stat('beszel-agent_beszel-agent-01'), stack: 'beszel-agent', nodes: ['docker-swarm-01'] }
+    ];
+
+    it('shows names without the machine', () => {
+        expect(displayName('beszel-agent@docker-local')).toBe('beszel-agent');
+        expect(displayName('sonarr_sonarr')).toBe('sonarr_sonarr');
+        expect(displayName(null)).toBe('');
+    });
+
+    it('matches by name only when one machine has it', () => {
+        expect(findContainerStats('qBittorrent', stats)?.name).toBe('qbittorrent@docker-local');
+        expect(findContainerStats('Beszel Agent', stats)).toBeNull();
+    });
+
+    it('keeps a compose stack per machine, apart from a swarm stack of the same name', () => {
+        expect(stackStats(stats).map((stack) => `${stack.name}: ${stack.members!.join(', ')}`).sort()).toEqual([
+            'stack:beszel-agent: beszel-agent_beszel-agent-01',
+            'stack:beszel-agent@docker-local: beszel-agent@docker-local',
+            'stack:beszel-agent@open-hands: beszel-agent@open-hands',
+            'stack:gluetun@docker-local: gluetun@docker-local, qbittorrent@docker-local'
+        ]);
+        expect(findContainerStats('Gluetun', stats)?.name).toBe('gluetun@docker-local');
+    });
+
+    it('still finds a container saved before machines were part of its name, if only one machine has it', () => {
+        expect(resolveContainerStats({ name: 'Torrents', containerName: 'qbittorrent' }, stats)?.name).toBe('qbittorrent@docker-local');
+        expect(resolveContainerStats({ name: 'Agent', containerName: 'beszel-agent' }, stats)).toBeNull();
+        expect(resolveContainerStats({ name: 'VPN', containerName: 'stack:gluetun' }, stats)?.members).toEqual(['gluetun@docker-local', 'qbittorrent@docker-local']);
     });
 });
 

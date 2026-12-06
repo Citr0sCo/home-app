@@ -46,7 +46,7 @@ public class ContainerUsageServiceTests
         Assert.That(usage.Response.IsConfigured, Is.True);
         Assert.That(usage.Response.Containers.Select(container => container.Name), Is.EqualTo(new[]
         {
-            "docker_proxy_dockerproxy", "home-app_app", "qbittorrent", "sonarr_sonarr"
+            "docker_proxy_dockerproxy", "home-app_app", "qbittorrent@docker-local", "sonarr_sonarr"
         }));
 
         var proxy = usage.Response.Containers.Single(container => container.Name == "docker_proxy_dockerproxy");
@@ -55,9 +55,28 @@ public class ContainerUsageServiceTests
         Assert.That(proxy.Stack, Is.EqualTo("docker_proxy"));
         Assert.That(proxy.MemoryUsed, Is.EqualTo(0.2 * Gigabyte).Within(1));
 
-        var qbittorrent = usage.Response.Containers.Single(container => container.Name == "qbittorrent");
+        var qbittorrent = usage.Response.Containers.Single(container => container.Name == "qbittorrent@docker-local");
         Assert.That(qbittorrent.Nodes, Is.EqualTo(new[] { "docker-local" }));
-        Assert.That(qbittorrent.Stack, Is.EqualTo("gluetun"));
+        Assert.That(qbittorrent.Stack, Is.EqualTo("gluetun@docker-local"));
+    }
+
+    [Test]
+    public void KeepsStandaloneContainersOfTheSameNameOnDifferentMachinesApart()
+    {
+        _client.AddHost("http://10.0.0.4:2375", "open-hands", 8 * Gigabyte,
+            Container($"{_prefix}-agent-oh", "beszel-agent", null, "beszel-agent", cpu: 100, system: 100_000, memory: 0.1 * Gigabyte));
+        _client.AddHost("http://10.0.0.5:2375", "docker-local-2", 8 * Gigabyte,
+            Container($"{_prefix}-agent-dl", "beszel-agent", null, "beszel-agent", cpu: 100, system: 100_000, memory: 0.1 * Gigabyte),
+            Container($"{_prefix}-agent-swarm", "beszel-agent_beszel-agent-01.1.eee", "beszel-agent_beszel-agent-01", "beszel-agent", cpu: 100, system: 100_000, memory: 0.1 * Gigabyte));
+
+        var usage = CreateService(string.Empty).Collect(DockerHosts.Parse("10.0.0.4,10.0.0.5"));
+
+        Assert.That(usage.Response.Containers.Select(container => $"{container.Name} | {container.Stack}"), Is.EqualTo(new[]
+        {
+            "beszel-agent@docker-local-2 | beszel-agent@docker-local-2",
+            "beszel-agent@open-hands | beszel-agent@open-hands",
+            "beszel-agent_beszel-agent-01 | beszel-agent"
+        }));
     }
 
     [Test]

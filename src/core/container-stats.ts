@@ -3,6 +3,16 @@ import { IStatModel } from '../services/stats-service/types/stat-model.type';
 const normalise = (value: string | null | undefined): string =>
     (value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+/**
+ * Standalone and compose containers (and compose stacks) carry their machine
+ * after an "@" ("beszel-agent@docker-local") so the same name on two VMs stays
+ * apart. Docker names cannot contain "@". The machine is shown separately.
+ */
+export const displayName = (value: string | null | undefined): string => (value ?? '').split('@')[0];
+
+/** The single item, or nothing when there are none or several. */
+const onlyOne = <T>(items: Array<T>): T | null => items.length === 1 ? items[0] : null;
+
 /** Saved as a link's container to show the total of a whole stack. */
 export const STACK_PREFIX = 'stack:';
 
@@ -54,19 +64,19 @@ export const findContainerStats = (linkName: string | null | undefined, stats: A
         return null;
     }
 
-    const exact = stats.find((stat) => normalise(stat.name) === name);
-    if (exact) {
-        return exact;
+    const exact = stats.filter((stat) => normalise(displayName(stat.name)) === name);
+    if (exact.length > 0) {
+        return onlyOne(exact);
     }
 
-    const stack = stackStats(stats).find((stat) => normalise(stat.stack) === name);
-    if (stack) {
+    const stacks = stackStats(stats).filter((stat) => normalise(displayName(stat.stack)) === name);
+    if (stacks.length > 0) {
+        const stack = onlyOne(stacks);
         // A stack of one container is just that container.
-        return stack.members!.length === 1 ? stats.find((stat) => stat.name === stack.members![0]) ?? stack : stack;
+        return stack?.members!.length === 1 ? stats.find((stat) => stat.name === stack.members![0]) ?? stack : stack;
     }
 
-    const partial = stats.filter((stat) => normalise(stat.name).includes(name));
-    return partial.length === 1 ? partial[0] : null;
+    return onlyOne(stats.filter((stat) => normalise(displayName(stat.name)).includes(name)));
 };
 
 /** The containers a choice covers: a stack's members, or the container itself. */
@@ -86,6 +96,14 @@ const sameContainer = (stat: IStatModel, chosen: string): boolean => {
     return name === wanted || name === wanted.replace(SWARM_TASK_SUFFIX, '');
 };
 
+/**
+ * The saved choice, or for one saved before machines were part of the name,
+ * the only entry with that name ("qbittorrent" finds "qbittorrent@docker-local").
+ */
+const pick = (choices: Array<IStatModel>, chosen: string): IStatModel | null =>
+    choices.find((stat) => sameContainer(stat, chosen))
+    ?? onlyOne(choices.filter((stat) => displayName(stat.name).toLowerCase() === chosen.toLowerCase()));
+
 /** Stored as a link's container for a link that is not a docker container. */
 export const NO_CONTAINER = '__none__';
 
@@ -104,11 +122,11 @@ export const resolveContainerStats = (
     }
 
     if (chosen?.toLowerCase().startsWith(STACK_PREFIX)) {
-        return stackStats(stats).find((stack) => stack.name.toLowerCase() === chosen.toLowerCase()) ?? null;
+        return pick(stackStats(stats), chosen);
     }
 
     if (chosen) {
-        return stats.find((stat) => sameContainer(stat, chosen)) ?? null;
+        return pick(stats, chosen);
     }
 
     return findContainerStats(link?.name, stats);
