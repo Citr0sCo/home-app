@@ -181,11 +181,43 @@ public class ContainerUsageService : DemandAwarePoller
         }
     }
 
+    /// <summary>
+    /// Separates a machine from a container or stack name in the key of
+    /// anything that is not a swarm service. Docker names cannot contain it.
+    /// </summary>
+    public const char MachineSeparator = '@';
+
+    /// <summary>
+    /// A swarm service is one entry wherever its replicas run. A standalone or
+    /// compose container belongs to its machine, so two VMs that each run a
+    /// "beszel-agent" container stay apart ("beszel-agent@docker-local").
+    /// </summary>
+    public static string KeyOf(ContainerReading reading)
+    {
+        return reading.Container.ServiceName ?? OnMachine(reading.Container.Name, reading.NodeName)!;
+    }
+
+    /// <summary>
+    /// A swarm stack spans the cluster; a compose project is per machine, so
+    /// it never merges with a swarm stack or another machine's project.
+    /// </summary>
+    public static string? StackOf(ContainerReading reading)
+    {
+        return reading.Container.ServiceName is not null
+            ? reading.Container.Stack
+            : OnMachine(reading.Container.Stack, reading.NodeName);
+    }
+
+    private static string? OnMachine(string? name, string? machine)
+    {
+        return name is null || string.IsNullOrEmpty(machine) ? name : $"{name}{MachineSeparator}{machine}";
+    }
+
     public static List<ContainerUsageModel> Combine(IEnumerable<HostReadings> hosts)
     {
         return hosts
             .SelectMany(host => host.Containers)
-            .GroupBy(reading => reading.Container.ServiceName ?? reading.Container.Name, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(KeyOf, StringComparer.OrdinalIgnoreCase)
             .Select(group =>
             {
                 var cpu = group.Where(reading => reading.CpuPercentage.HasValue).Select(reading => reading.CpuPercentage!.Value).ToList();
@@ -195,7 +227,7 @@ public class ContainerUsageService : DemandAwarePoller
                 return new ContainerUsageModel
                 {
                     Name = group.Key,
-                    Stack = group.Select(reading => reading.Container.Stack).FirstOrDefault(stack => stack is not null),
+                    Stack = group.Select(StackOf).FirstOrDefault(stack => stack is not null),
                     Nodes = group.Select(reading => reading.NodeName).OfType<string>().Distinct().OrderBy(node => node).ToList(),
                     Replicas = group.Count(),
                     CpuPercentage = cpu.Count > 0 ? Math.Round(cpu.Sum(), 2) : null,

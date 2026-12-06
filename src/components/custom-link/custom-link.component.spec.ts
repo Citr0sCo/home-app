@@ -214,6 +214,30 @@ describe('CustomLinkComponent', () => {
                 expect(names(component)).toEqual(['immich_machine_learning', 'immich_server', 'sonarr_sonarr']);
             });
 
+            it('names a stack picked by name as a stack', () => {
+                const component = createWithStats('Immich', null);
+                component.stats = signal<Array<IStatModel>>(immich);
+
+                expect(component.automaticContainerName()).toBe('immich stack');
+            });
+
+            it('labels containers and compose stacks on one machine without the machine in the name', () => {
+                const component = createWithStats('Grafana', null);
+                component.stats = signal<Array<IStatModel>>([
+                    { ...usage('beszel-agent@open-hands'), stack: 'beszel-agent@open-hands', nodes: ['open-hands'] },
+                    { ...usage('gluetun@docker-local'), stack: 'gluetun@docker-local', nodes: ['docker-local'] },
+                    { ...usage('qbittorrent@docker-local'), stack: 'gluetun@docker-local', nodes: ['docker-local'] }
+                ]);
+                withLinks(component);
+
+                const labels = (group: 'stack' | 'container'): Array<string> =>
+                    component.optionsIn(component.containerOptions(), group).map((option) => option.label);
+
+                expect(labels('stack')).toEqual(['gluetun (2 containers) · docker-local']);
+                expect(labels('container')).toEqual(['beszel-agent · open-hands', 'gluetun · docker-local', 'qbittorrent · docker-local']);
+                expect(component.describeUsage(component.stats()[2])).toContain('Container qbittorrent on docker-local');
+            });
+
             it('keeps the stack picked for this link', () => {
                 const component = createWithStats('Photos', 'stack:immich');
                 component.stats = signal<Array<IStatModel>>(immich);

@@ -10,6 +10,7 @@ import { WebSocketKey } from '../../services/websocket-service/types/web-socket.
 import {
     assignedContainerNames,
     coveredContainers,
+    displayName,
     findContainerStats,
     formatBytes,
     NO_CONTAINER,
@@ -150,7 +151,9 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
             }));
 
         if (saved && saved !== NO_CONTAINER && !savedStat) {
-            options.push({ name: saved, label: `${saved} (not running)`, group: saved.startsWith('stack:') ? 'stack' : 'container' });
+            const isStack = saved.startsWith('stack:');
+            const label = isStack ? `${displayName(saved.slice('stack:'.length))} stack` : displayName(saved);
+            options.push({ name: saved, label: `${label} (not running)`, group: isStack ? 'stack' : 'container' });
         }
 
         return options.sort((left, right) => left.label.localeCompare(right.label));
@@ -160,9 +163,15 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
         return options.filter((option) => option.group === group);
     }
 
-    /** The container that matching by name would pick, shown on the automatic option. */
+    /** What matching by name would pick, shown on the automatic option ("outline stack"). */
     public automaticContainerName(): string | null {
-        return findContainerStats(this.item?.name, this.stats())?.name ?? null;
+        const match = findContainerStats(this.item?.name, this.stats());
+
+        if (!match) {
+            return null;
+        }
+
+        return match.members ? `${displayName(match.stack)} stack` : displayName(match.name);
     }
 
     public formatUsage(usage: IStatModel): string {
@@ -171,7 +180,9 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
 
     public describeUsage(usage: IStatModel): string {
         const where = usage.nodes?.length ? ` on ${usage.nodes.join(', ')}` : '';
-        const what = usage.members ? `Stack ${usage.stack} (${usage.members.join(', ')})` : `Container ${usage.name}`;
+        const what = usage.members
+            ? `Stack ${displayName(usage.stack)} (${usage.members.map(displayName).join(', ')})`
+            : `Container ${displayName(usage.name)}`;
         return `${what}${where}: CPU ${Math.round((usage.cpuUsage.percentage ?? 0) * 10) / 10}%, ` +
             `memory ${formatBytes(usage.memoryUsage.used)} (${Math.round((usage.memoryUsage.percentage ?? 0) * 10) / 10}% of host)`;
     }
@@ -308,7 +319,7 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
     }
 
     private describeChoice(stat: IStatModel): string {
-        const name = stat.members ? `${stat.stack} (${stat.members.length} containers)` : stat.name;
+        const name = stat.members ? `${displayName(stat.stack)} (${stat.members.length} containers)` : displayName(stat.name);
         return stat.nodes?.length ? `${name} · ${stat.nodes.join(', ')}` : name;
     }
 }

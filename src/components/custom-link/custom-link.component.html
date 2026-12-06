@@ -99,7 +99,7 @@
                     <input class="form-control mt-1" type="text" placeholder="Host" formControlName="host">
                     <input class="form-control mt-1" type="number" placeholder="Port" formControlName="port">
                     <select class="form-control mt-1" formControlName="containerName" aria-label="Docker container" title="Docker container whose CPU and memory this link shows">
-                        <option value="">Match container by name ({{ automaticContainerName() ?? 'no match' }})</option>
+                        <option value="">Match by name ({{ automaticContainerName() ?? 'no match' }})</option>
                         <option [value]="noContainer">Not a container</option>
                         @let options = containerOptions();
                         @if (optionsIn(options, 'stack').length > 0) {
