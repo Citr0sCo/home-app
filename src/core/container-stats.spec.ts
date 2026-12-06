@@ -1,4 +1,4 @@
-import { findContainerStats, formatBytes } from './container-stats';
+import { findContainerStats, formatBytes, NO_CONTAINER, resolveContainerStats } from './container-stats';
 import { IStatModel } from '../services/stats-service/types/stat-model.type';
 
 const stat = (name: string): IStatModel => ({
@@ -29,6 +29,29 @@ describe('findContainerStats', () => {
         expect(findContainerStats('Grafana', stats)).toBeNull();
         expect(findContainerStats('Pi', stats)).toBeNull();
         expect(findContainerStats(null, stats)).toBeNull();
+    });
+});
+
+describe('resolveContainerStats', () => {
+    const stats = [stat('sonarr'), stat('immich_server'), stat('immich_machine_learning')];
+
+    it('uses the container picked for the link over matching by name', () => {
+        expect(resolveContainerStats({ name: 'Immich', containerName: 'immich_server' }, stats)?.name).toBe('immich_server');
+        expect(resolveContainerStats({ name: 'Sonarr', containerName: 'IMMICH_SERVER' }, stats)?.name).toBe('immich_server');
+    });
+
+    it('shows nothing for a link marked as not a container', () => {
+        expect(resolveContainerStats({ name: 'Sonarr', containerName: NO_CONTAINER }, stats)).toBeNull();
+    });
+
+    it('shows nothing while the picked container is not running', () => {
+        expect(resolveContainerStats({ name: 'Sonarr', containerName: 'grafana' }, stats)).toBeNull();
+    });
+
+    it('matches by name when no container is picked', () => {
+        expect(resolveContainerStats({ name: 'Sonarr', containerName: null }, stats)?.name).toBe('sonarr');
+        expect(resolveContainerStats({ name: 'Sonarr', containerName: '' }, stats)?.name).toBe('sonarr');
+        expect(resolveContainerStats({ name: 'Immich' }, stats)).toBeNull();
     });
 });
 

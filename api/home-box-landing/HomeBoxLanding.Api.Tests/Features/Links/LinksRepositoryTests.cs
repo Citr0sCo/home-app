@@ -75,6 +75,48 @@ public class LinksRepositoryTests
     }
 
     [Test]
+    public async Task UpdateLink_SavesTheChosenContainer()
+    {
+        var linkIdentifier = await AddLink("Immich", containerName: null);
+
+        var response = await new LinksRepository().UpdateLink(new UpdateLinkRequest
+        {
+            Link = new Link { Identifier = linkIdentifier, ContainerName = " immich_server " }
+        });
+
+        Assert.That(response.HasError, Is.False);
+        Assert.That(response.Link?.ContainerName, Is.EqualTo("immich_server"));
+        Assert.That(new LinksRepository().GetLinkByReference(linkIdentifier)?.ContainerName, Is.EqualTo("immich_server"));
+    }
+
+    [Test]
+    public async Task UpdateLink_KeepsALinkMarkedAsNotAContainer()
+    {
+        var linkIdentifier = await AddLink("Google", containerName: null);
+
+        var response = await new LinksRepository().UpdateLink(new UpdateLinkRequest
+        {
+            Link = new Link { Identifier = linkIdentifier, ContainerName = LinkContainer.None }
+        });
+
+        Assert.That(response.Link?.ContainerName, Is.EqualTo(LinkContainer.None));
+    }
+
+    [Test]
+    public async Task UpdateLink_ClearsTheContainerSoTheLinkMatchesByNameAgain()
+    {
+        var linkIdentifier = await AddLink("Sonarr", containerName: "sonarr-old");
+
+        var response = await new LinksRepository().UpdateLink(new UpdateLinkRequest
+        {
+            Link = new Link { Identifier = linkIdentifier, ContainerName = "" }
+        });
+
+        Assert.That(response.Link?.ContainerName, Is.Null);
+        Assert.That(new LinksRepository().GetLinkByReference(linkIdentifier)?.ContainerName, Is.Null);
+    }
+
+    [Test]
     public async Task ImportColumns_PreservesLinkIdentifierAndLastAccessTimestamp()
     {
         var linkIdentifier = Guid.NewGuid();
@@ -155,5 +197,34 @@ public class LinksRepositoryTests
             if (File.Exists(path))
                 File.Delete(path);
         }
+    }
+
+    private static async Task<Guid> AddLink(string name, string? containerName)
+    {
+        var linkIdentifier = Guid.NewGuid();
+
+        await using var context = new DatabaseContext();
+        var column = new ColumnRecord
+        {
+            Identifier = Guid.NewGuid(),
+            Name = "Services",
+            Icon = "server",
+            SortOrder = 0
+        };
+
+        context.Add(column);
+        context.Add(new LinkRecord
+        {
+            Identifier = linkIdentifier,
+            Name = name,
+            Url = "http://192.168.1.244",
+            Host = "192.168.1.244",
+            Port = 80,
+            ContainerName = containerName,
+            Column = column
+        });
+
+        await context.SaveChangesAsync();
+        return linkIdentifier;
     }
 }

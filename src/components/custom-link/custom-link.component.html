@@ -52,6 +52,7 @@
                     }
                     <div class="o-grid__col o-grid__col--fixed">
                         <url-health-checker [url]="item!.url" [host]="item!.host" [port]="item!.port" [linkReference]="item!.identifier"
+                                            [freshnessKey]="showWidgets() ? widgetKey() : null"
                                             (statusChanged)="statusChanged.emit($event)"></url-health-checker>
                     </div>
                 </div>
@@ -84,9 +85,6 @@
         @if (showWidgets() && item!.name.toUpperCase().indexOf('UPTIME KUMA') > -1) {
             <uptime-kuma-details [item]="item"></uptime-kuma-details>
         }
-        @if (showWidgets() && widgetKey(); as key) {
-            <data-freshness [key]="key"></data-freshness>
-        }
         @if (isEditing()) {
             <div class="link__details">
                 @if (successMessage()) {
@@ -100,6 +98,13 @@
                     <input class="form-control mt-1" type="text" placeholder="URL" formControlName="url">
                     <input class="form-control mt-1" type="text" placeholder="Host" formControlName="host">
                     <input class="form-control mt-1" type="number" placeholder="Port" formControlName="port">
+                    <select class="form-control mt-1" formControlName="containerName" aria-label="Docker container" title="Docker container whose CPU and memory this link shows">
+                        <option value="">Match container by name ({{ automaticContainerName() ?? 'no match' }})</option>
+                        <option [value]="noContainer">Not a container</option>
+                        @for (name of containerOptions(); track name) {
+                            <option [value]="name">{{ name }}</option>
+                        }
+                    </select>
                     @if (logoUpdated()) {
                         <div class="alert alert-success">
                             Logo uploaded!

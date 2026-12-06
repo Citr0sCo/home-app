@@ -2,6 +2,7 @@
 using HomeBoxLanding.Api.Data;
 using HomeBoxLanding.Api.Features.Columns.Types;
 using HomeBoxLanding.Api.Features.Folders.Types;
+using HomeBoxLanding.Api.Features.Links;
 using HomeBoxLanding.Api.Features.Links.Types;
 using Microsoft.EntityFrameworkCore;
 
@@ -208,6 +209,7 @@ public class ColumnsRepository : IColumnsRepository
                         context.Add(new LinkRecord
                         {
                             Identifier = link.Identifier ?? Guid.NewGuid(),
+                            ContainerName = LinkContainer.Normalise(link.ContainerName),
                             Name = link.Name,
                             Url = link.Url,
                             Host = link.Host,
@@ -237,6 +239,7 @@ public class ColumnsRepository : IColumnsRepository
                             context.Add(new LinkRecord
                             {
                                 Identifier = link.Identifier ?? Guid.NewGuid(),
+                                ContainerName = LinkContainer.Normalise(link.ContainerName),
                                 Name = link.Name,
                                 Url = link.Url,
                                 Host = link.Host,

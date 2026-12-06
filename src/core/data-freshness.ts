@@ -6,6 +6,27 @@ import { Signal, signal, WritableSignal } from '@angular/core';
  */
 export const STALE_AFTER_MILLISECONDS = 3 * 60 * 1000;
 
+/** "just now", "45 seconds ago", "3 minutes ago", "2 hours ago". */
+export const describeAge = (recordedAt: Date, now: number): string => {
+    const seconds = Math.max(0, Math.floor((now - recordedAt.getTime()) / 1000));
+    const plural = (value: number, unit: string): string => `${value} ${unit}${value === 1 ? '' : 's'} ago`;
+
+    if (seconds < 10) {
+        return 'just now';
+    }
+    if (seconds < 60) {
+        return plural(seconds, 'second');
+    }
+    if (seconds < 3600) {
+        return plural(Math.floor(seconds / 60), 'minute');
+    }
+    if (seconds < 86400) {
+        return plural(Math.floor(seconds / 3600), 'hour');
+    }
+
+    return plural(Math.floor(seconds / 86400), 'day');
+};
+
 /**
  * Remembers when the data behind each widget was fetched by the backend, from
  * websocket messages and from snapshot headers on REST responses.

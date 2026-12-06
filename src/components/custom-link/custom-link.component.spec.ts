@@ -9,6 +9,8 @@ import { CustomLinkComponent } from './custom-link.component';
 import { WebSocketKey } from '../../services/websocket-service/types/web-socket.key';
 import { signal } from '@angular/core';
 import { IStatModel } from '../../services/stats-service/types/stat-model.type';
+import { IColumn } from '../../services/link-service/types/column.type';
+import { NO_CONTAINER } from '../../core/container-stats';
 
 describe('CustomLinkComponent', () => {
     let linkService: LinkService;
@@ -108,5 +110,64 @@ describe('CustomLinkComponent', () => {
         expect(component.formatUsage(usage)).toBe('3% · 412 MB');
         expect(component.isUsageHigh(usage)).toBe(false);
         expect(component.isUsageHigh({ ...usage, cpuUsage: { ...usage.cpuUsage, percentage: 85 } })).toBe(true);
+    });
+
+    describe('container choice', () => {
+        const usage = (name: string): IStatModel => ({
+            name,
+            cpuUsage: { percentage: 1, total: 0, used: 0 },
+            memoryUsage: { percentage: 1, total: 0, used: 0 },
+            diskUsage: { percentage: 1, total: 0, used: 0 }
+        });
+
+        const createWithStats = (name: string, containerName: string | null): CustomLinkComponent => {
+            const component = createComponent('a3e832d1-1507-4abc-aebc-9d9bf640f001', 'https://example.com');
+            component.item = { ...component.item!, name, containerName } as ILink;
+            component.stats = signal<Array<IStatModel>>([usage('sonarr'), usage('immich_server'), usage('immich_redis')]);
+            return component;
+        };
+
+        it('lists the running containers, keeping a saved one that is not running', () => {
+            const component = createWithStats('Grafana', 'grafana');
+
+            expect(component.containerOptions()).toEqual(['grafana', 'immich_redis', 'immich_server', 'sonarr']);
+            expect(createWithStats('Sonarr', NO_CONTAINER).containerOptions()).toEqual(['immich_redis', 'immich_server', 'sonarr']);
+        });
+
+        it('names the container matching by name would pick', () => {
+            expect(createWithStats('Sonarr', null).automaticContainerName()).toBe('sonarr');
+            expect(createWithStats('Immich', null).automaticContainerName()).toBeNull();
+        });
+
+        it('shows the usage of the picked container, or none for a link that is not a container', () => {
+            expect(createWithStats('Immich', 'immich_server').containerStats()?.name).toBe('immich_server');
+            expect(createWithStats('Sonarr', NO_CONTAINER).containerStats()).toBeNull();
+        });
+
+        it('saves the container picked in the form', () => {
+            const component = createWithStats('Immich', null);
+            component.column = { identifier: 'column-id' } as IColumn;
+            component.ngOnInit();
+            component.form.get('containerName')!.setValue('immich_server');
+
+            component.updateLink();
+
+            const request = http.expectOne((req) => req.method !== 'GET');
+            expect(request.request.body.Link.ContainerName).toBe('immich_server');
+            request.flush({ Link: { ...request.request.body.Link } });
+        });
+
+        it('saves an empty choice as matching by name', () => {
+            const component = createWithStats('Sonarr', 'sonarr');
+            component.column = { identifier: 'column-id' } as IColumn;
+            component.ngOnInit();
+            component.form.get('containerName')!.setValue('');
+
+            component.updateLink();
+
+            const request = http.expectOne((req) => req.method !== 'GET');
+            expect(request.request.body.Link.ContainerName).toBeNull();
+            request.flush({ Link: { ...request.request.body.Link } });
+        });
     });
 });

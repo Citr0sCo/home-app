@@ -8,7 +8,7 @@ import { ILink } from './types/link.type';
 describe('link service mappers', () => {
     const apiLink = {
         Identifier: 'link-id',
-        containerName: 'container',
+        ContainerName: 'container',
         Name: 'Dashboard',
         Url: 'https://example.com',
         Host: 'example.com',

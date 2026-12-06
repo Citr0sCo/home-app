@@ -197,6 +197,9 @@ namespace HomeBoxLanding.Api.Migrations
                     b.Property<Guid>("ColumnIdentifier")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ContainerName")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("FolderIdentifier")
                         .HasColumnType("TEXT");
 
