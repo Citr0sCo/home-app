@@ -1,5 +1,5 @@
 using HomeBoxLanding.Api.Features.Settings;
-using HomeBoxLanding.Api.Core.Events.Types;
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Features.Links;
 using HomeBoxLanding.Api.Features.Tautulli.Types;
 using HomeBoxLanding.Api.Features.WebSockets.Types;
@@ -7,12 +7,11 @@ using Newtonsoft.Json.Linq;
 
 namespace HomeBoxLanding.Api.Features.Tautulli;
 
-public class TautulliService : ISubscriber
+public class TautulliService : DemandAwarePoller
 {
     private readonly LinksService _linksService;
-    private bool _isStarted;
 
-    public TautulliService(LinksService linksService)
+    public TautulliService(LinksService linksService, IPollingDemand? demand = null) : base(demand)
     {
         _linksService = linksService;
     }
@@ -75,51 +74,46 @@ public class TautulliService : ISubscriber
         }
     }
 
-    public void OnStarted()
-    {
-        _isStarted = true;
+    protected override string PollerName => "Tautulli";
 
-        Task.Run(() =>
+    public static string SnapshotKey(Guid identifier) => $"{WebSocketKey.TautulliStats}:{identifier}";
+
+    public Snapshot<TautulliStatsResponse> GetLatestStats(Guid identifier)
+    {
+        Demand.RecordRequest();
+        return SnapshotStore.Shared.GetOrFetch(SnapshotKey(identifier), () => GetStats(identifier));
+    }
+
+    protected override void Poll()
+    {
+        var tautulliLinks = new LinksService(new LinksRepository())
+            .GetAllLinks().Links
+            .Where(x => x.Name?.Contains("TAUTULLI", StringComparison.OrdinalIgnoreCase) == true && x.Identifier.HasValue);
+
+        var stats = tautulliLinks
+            .Select(x => GetStats(x.Identifier!.Value))
+            .ToList();
+
+        var recordedAt = DateTime.UtcNow;
+
+        foreach (var value in stats.Where(x => x.Identifier.HasValue))
+            SnapshotStore.Shared.Set(SnapshotKey(value.Identifier!.Value), value, recordedAt);
+
+        WebSockets.WebSocketManager.Instance().SendToAllClients(WebSocketKey.TautulliStats, new
         {
-            while (_isStarted)
+            Response = new
             {
-                var tautulliLinks = new LinksService(new LinksRepository())
-                    .GetAllLinks().Links
-                    .Where(x => x.Name?.Contains("TAUTULLI", StringComparison.OrdinalIgnoreCase) == true && x.Identifier.HasValue);
-
-                var stats = tautulliLinks
-                    .Select(x => GetStats(x.Identifier!.Value))
-                    .ToList();
-
-                WebSockets.WebSocketManager.Instance().SendToAllClients(WebSocketKey.TautulliStats, new
+                Data = new
                 {
-                    Response = new
+                    Activities = stats.Select(x => new
                     {
-                        Data = new
-                        {
-                            Activities = stats.Select(x => new
-                            {
-                                Identifier = x.Identifier,
-                                TotalMovies = x.TotalMovies,
-                                TotalShows = x.TotalShows,
-                                TotalUsers = x.TotalUsers
-                            }).ToList()
-                        }
-                    }
-                });
-
-                Thread.Sleep(TimeSpan.FromSeconds(15));
+                        Identifier = x.Identifier,
+                        TotalMovies = x.TotalMovies,
+                        TotalShows = x.TotalShows,
+                        TotalUsers = x.TotalUsers
+                    }).ToList()
+                }
             }
-        }, CancellationToken.None);
-    }
-
-    public void OnStopping()
-    {
-        _isStarted = false;
-    }
-
-    public void OnStopped()
-    {
-        // Do nothing
+        }, recordedAt);
     }
 }

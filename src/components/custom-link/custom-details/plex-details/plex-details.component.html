@@ -2,7 +2,7 @@
   <widget-skeleton variant="progress"></widget-skeleton>
 } @else if (plexSessions().length > 0) {
   <div class="plex__details">
-    @for (session of plexSessions(); track session) {
+    @for (session of plexSessions(); track session.user + session.fullTitle) {
       <div>
         <div class="custom-progress-bar">
           <div class="custom-progress-bar__fill custom-progress-bar__fill--dark" style="width:{{ session.progressPercentage }}%;"></div>

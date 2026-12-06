@@ -6,6 +6,9 @@ import { LinkService } from '../../services/link-service/link.service';
 import { PendingRequestCancellationService } from '../../services/pending-request-cancellation.service';
 import { ILink } from '../../services/link-service/types/link.type';
 import { CustomLinkComponent } from './custom-link.component';
+import { WebSocketKey } from '../../services/websocket-service/types/web-socket.key';
+import { signal } from '@angular/core';
+import { IStatModel } from '../../services/stats-service/types/stat-model.type';
 
 describe('CustomLinkComponent', () => {
     let linkService: LinkService;
@@ -73,5 +76,37 @@ describe('CustomLinkComponent', () => {
 
         expect(event.preventDefault).not.toHaveBeenCalled();
         expect(cancelAll).not.toHaveBeenCalled();
+    });
+
+    it('names the feed behind the widget shown for the link', () => {
+        const component = createComponent('a3e832d1-1507-4abc-aebc-9d9bf640f001', 'https://example.com');
+        const keyFor = (name: string): WebSocketKey | null => {
+            component.item = { ...component.item!, name } as ILink;
+            return component.widgetKey();
+        };
+
+        expect(keyFor('Sonarr')).toBe(WebSocketKey.SonarrActivity);
+        expect(keyFor('Pihole Primary')).toBe(WebSocketKey.PiHoleActivity);
+        expect(keyFor('qBittorrent')).toBe(WebSocketKey.QBitTorrentStats);
+        expect(keyFor('Uptime Kuma')).toBe(WebSocketKey.UptimeKumaActivity);
+        expect(keyFor('Sonarr 4K')).toBeNull();
+        expect(keyFor('Grafana')).toBeNull();
+    });
+
+    it('shows the CPU and memory of the container matching the link', () => {
+        const component = createComponent('a3e832d1-1507-4abc-aebc-9d9bf640f001', 'https://example.com');
+        component.item = { ...component.item!, name: 'Sonarr' } as ILink;
+        component.stats = signal<Array<IStatModel>>([{
+            name: 'sonarr',
+            cpuUsage: { percentage: 3.4, total: 0, used: 0 },
+            memoryUsage: { percentage: 2.5, total: 0, used: 412 * 1048576 },
+            diskUsage: { percentage: 40, total: 0, used: 0 }
+        }]);
+
+        const usage = component.containerStats()!;
+
+        expect(component.formatUsage(usage)).toBe('3% · 412 MB');
+        expect(component.isUsageHigh(usage)).toBe(false);
+        expect(component.isUsageHigh({ ...usage, cpuUsage: { ...usage.cpuUsage, percentage: 85 } })).toBe(true);
     });
 });

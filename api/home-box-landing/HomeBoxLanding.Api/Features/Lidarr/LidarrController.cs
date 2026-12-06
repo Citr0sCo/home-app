@@ -1,5 +1,7 @@
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Features.Lidarr.Types;
 using HomeBoxLanding.Api.Features.Links;
+using HomeBoxLanding.Api.Features.WebSockets.Types;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HomeBoxLanding.Api.Features.Lidarr;
@@ -18,6 +20,8 @@ public class LidarrController : ControllerBase
     [HttpGet("activity")]
     public LidarrActivityResponse GetActivity()
     {
-        return _service.GetActivity();
+        var snapshot = _service.GetLatestActivity();
+        SnapshotHeaders.Apply(Response, WebSocketKey.LidarrActivity, snapshot.RecordedAt);
+        return snapshot.Value;
     }
 }

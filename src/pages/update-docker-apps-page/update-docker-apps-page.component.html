@@ -9,21 +9,21 @@
               <div class="o-grid__col">
                   <wide-button (click)="updateAllDockerApps()" [title]="'Update Docker Apps'"
                                [icon]="'fas fa-cloud-download-alt'"
-                               [disabled]="!updateAllDockerAppsResult.finished"></wide-button>
+                               [disabled]="!updateAllDockerAppsResult().finished"></wide-button>
               </div>
           </div>
 
-        @if (updateAllDockerAppsResult.result.length > 0) {
+        @if (updateAllDockerAppsResult().result.length > 0) {
           <div class="expandable-container">
-            <div class="header" (click)="showLog = !showLog" [ngClass]="{'header--expanded': showLog}">
+            <div class="header" (click)="showLog.set(!showLog())" [ngClass]="{'header--expanded': showLog()}">
               <div class="o-grid">
                 <div class="o-grid__col">
                   <div class="o-grid">
                     <div class="o-grid__col o-grid__col--fixed">
-                      @if (!updateAllDockerAppsResult.finished) {
+                      @if (!updateAllDockerAppsResult().finished) {
                         <div class="u-icon-wrapper"><i class="fa fa-spinner fa-spin"></i></div>
                       }
-                      @if (updateAllDockerAppsResult.finished) {
+                      @if (updateAllDockerAppsResult().finished) {
                         <div class="text-green u-icon-wrapper"><i class="fa fa-check"></i></div>
                       }
                     </div>
@@ -33,18 +33,18 @@
                   </div>
                 </div>
                 <div class="o-grid__col o-grid__col--fixed">
-                  @if (showLog) {
+                  @if (showLog()) {
                     <i class="fa fa-arrow-up"></i>
                   }
-                  @if (!showLog) {
+                  @if (!showLog()) {
                     <i class="fa fa-arrow-down"></i>
                   }
                 </div>
               </div>
             </div>
-            @if (showLog) {
+            @if (showLog()) {
               <div class="body">
-                <pre class="log-window" disabled="true" [innerHTML]="updateAllDockerAppsResult.result"></pre>
+                <pre class="log-window" disabled="true" [innerHTML]="updateAllDockerAppsResult().result"></pre>
               </div>
             }
           </div>

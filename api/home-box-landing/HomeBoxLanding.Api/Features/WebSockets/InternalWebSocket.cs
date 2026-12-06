@@ -14,6 +14,8 @@ public class InternalWebSocket
         _socket = socket;
     }
 
+    public bool IsOpen => _socket.State == WebSocketState.Open;
+
     public bool HasDisconnected()
     {
         return DateTime.UtcNow - LastSeen > TimeSpan.FromMinutes(2);

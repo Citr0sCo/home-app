@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
 import { Subject, takeUntil } from 'rxjs';
 import { StatService } from '../../services/stats-service/stat.service';
 import { BuildService } from '../../services/build-service/build.service';
@@ -15,8 +15,9 @@ import { TerminalParser } from '../../core/terminal-parser';
 })
 export class UpdateDockerAppsPageComponent implements OnInit, OnDestroy {
 
-    public updateAllDockerAppsResult: IDockerAppUpdateProgressResponse = { finished: true, result: 'Waiting for log...' };
-    public showLog: boolean = false;
+    public updateAllDockerAppsResult: WritableSignal<IDockerAppUpdateProgressResponse> =
+        signal<IDockerAppUpdateProgressResponse>({ finished: true, result: 'Waiting for log...' });
+    public showLog: WritableSignal<boolean> = signal<boolean>(false);
 
     private readonly _statService: StatService;
     private readonly _buildService: BuildService;
@@ -39,16 +40,16 @@ export class UpdateDockerAppsPageComponent implements OnInit, OnDestroy {
                 const parsedOutput = new TerminalParser(response!.result).toHtml();
 
                 if (parsedOutput.length === 0) {
-                    this.updateAllDockerAppsResult.finished = true;
+                    this.updateAllDockerAppsResult.update((current) => ({ ...current, finished: true }));
                     return;
                 }
 
-                this.showLog = true;
+                this.showLog.set(true);
 
-                this.updateAllDockerAppsResult = {
+                this.updateAllDockerAppsResult.set({
                     result: parsedOutput,
                     finished: response!.finished
-                };
+                });
 
                 setTimeout(() => {
                     const logWindowElement = document.querySelector('.log-window');
@@ -63,13 +64,13 @@ export class UpdateDockerAppsPageComponent implements OnInit, OnDestroy {
 
     public updateAllDockerApps(): void {
 
-        if (!this.updateAllDockerAppsResult.finished) {
+        if (!this.updateAllDockerAppsResult().finished) {
             return;
         }
 
         this._buildService.updateAllDockerApps()
             .subscribe(() => {
-                this.showLog = true;
+                this.showLog.set(true);
             });
     }
 

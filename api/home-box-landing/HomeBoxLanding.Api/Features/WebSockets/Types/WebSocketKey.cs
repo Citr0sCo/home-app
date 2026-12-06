@@ -14,5 +14,6 @@ public enum WebSocketKey
     DockerAppUpdateProgress,
     LidarrActivity,
     ReadarrActivity,
-    UptimeKumaActivity
+    UptimeKumaActivity,
+    HealthCheckResults
 }

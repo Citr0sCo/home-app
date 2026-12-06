@@ -78,6 +78,24 @@ describe('HeaderComponent', () => {
         return fixture.nativeElement.querySelector('.search-dialog input');
     }
 
+    it('repaints the clock every second', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 11, 6, 9, 30, 0));
+        const clockFixture: ComponentFixture<HeaderComponent> = TestBed.createComponent(HeaderComponent);
+        clockFixture.detectChanges();
+        const text = (): string => clockFixture.nativeElement.textContent;
+
+        expect(text()).toContain('09:30:00');
+
+        vi.advanceTimersByTime(2000);
+        clockFixture.detectChanges();
+
+        expect(text()).toContain('09:30:02');
+
+        clockFixture.destroy();
+        vi.useRealTimers();
+    });
+
     it('opens the search and focuses its input when the floating bar is tapped', () => {
         expect(dialogInput()).toBeNull();
 

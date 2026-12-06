@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, signal, WritableSignal } from '@angular/core';
 import { LinkService } from '../../services/link-service/link.service';
 import { ILink } from '../../services/link-service/types/link.type';
 import { IColumn } from '../../services/link-service/types/column.type';
@@ -11,8 +11,8 @@ import { IColumn } from '../../services/link-service/types/column.type';
 })
 export class ImportLinksComponent implements OnInit {
 
-    public successMessage: string = '';
-    public errorMessage: string = '';
+    public successMessage: WritableSignal<string> = signal<string>('');
+    public errorMessage: WritableSignal<string> = signal<string>('');
 
     private _linkService: LinkService;
     private _fileUploadDialog: any;
@@ -41,8 +41,8 @@ export class ImportLinksComponent implements OnInit {
     }
 
     public handleFileParse(event: any): void {
-        this.successMessage = '';
-        this.errorMessage = '';
+        this.successMessage.set('');
+        this.errorMessage.set('');
 
         const result = event.target?.result;
         const links = JSON.parse(result?.toString() ?? '');
@@ -54,15 +54,15 @@ export class ImportLinksComponent implements OnInit {
 
         if (isLink) {
             this._linkService.importLinks(links).subscribe((response) => {
-                this.successMessage = 'Successfully imported links!';
+                this.successMessage.set('Successfully imported links!');
             }, (error) => {
-                this.errorMessage = 'Failed to import links!';
+                this.errorMessage.set('Failed to import links!');
             });
         } else {
             this._linkService.importColumns(links).subscribe((response) => {
-                this.successMessage = 'Successfully imported columns!';
+                this.successMessage.set('Successfully imported columns!');
             }, (error) => {
-                this.errorMessage = 'Failed to import columns!';
+                this.errorMessage.set('Failed to import columns!');
             });
         }
 

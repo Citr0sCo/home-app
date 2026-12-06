@@ -1,4 +1,4 @@
-using HomeBoxLanding.Api.Core.Events.Types;
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Core.Shell;
 using HomeBoxLanding.Api.Core.Types;
 using HomeBoxLanding.Api.Features.Stats.Types;
@@ -8,72 +8,29 @@ using WebSocketManager = HomeBoxLanding.Api.Features.WebSockets.WebSocketManager
 
 namespace HomeBoxLanding.Api.Features.Stats;
 
-public class StatsService : ISubscriber
+public class StatsService : DemandAwarePoller
 {
     private readonly IStatsServiceCache _cacheService;
     private readonly IShellService _shellService;
     private readonly int _cpuCount;
-    private CancellationTokenSource? _lifetimeCancellation;
-    private Task? _statsTask;
 
     public StatsService(
         IShellService shellService,
         IStatsServiceCache cacheService,
-        int? cpuCount = null)
+        int? cpuCount = null,
+        IPollingDemand? demand = null) : base(demand)
     {
         _shellService = shellService;
         _cacheService = cacheService;
         _cpuCount = cpuCount ?? Math.Max(Environment.ProcessorCount, 1);
     }
 
-    public void OnStarted()
+    protected override string PollerName => "Server stats";
+
+    protected override void Poll()
     {
-        if (_statsTask is { IsCompleted: false })
-            return;
-
-        var cancellation = new CancellationTokenSource();
-        _lifetimeCancellation = cancellation;
-        _statsTask = Task.Run(() => RunStatsLoopAsync(cancellation.Token));
-    }
-
-    public void OnStopping()
-    {
-        _lifetimeCancellation?.Cancel();
-    }
-
-    public void OnStopped()
-    {
-        _lifetimeCancellation?.Dispose();
-        _lifetimeCancellation = null;
-    }
-
-    private async Task RunStatsLoopAsync(CancellationToken cancellationToken)
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
-
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            var stats = GetServerStats(true);
-
-            try
-            {
-                WebSocketManager.Instance().SendToAllClients(WebSocketKey.ServerStats, stats);
-            }
-            catch (Exception exception)
-            {
-                Console.WriteLine($"Failed to broadcast server stats: {exception.Message}");
-            }
-
-            try
-            {
-                if (!await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
-                    return;
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                return;
-            }
-        }
+        var stats = GetServerStats(true);
+        WebSocketManager.Instance().SendToAllClients(WebSocketKey.ServerStats, stats);
     }
 
     public StatsResponse GetServerStats(bool forceCheck = false)

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnDestroy, OnInit, Output, signal, WritableSignal } from '@angular/core';
 import { finalize, first, Subject, takeUntil } from 'rxjs';
-import { HealthCheckService } from '../../services/healthcheck-service/healthcheck.service';
+import { HealthCheckService, IHealthCheckResult } from '../../services/healthcheck-service/healthcheck.service';
 
 @Component({
     selector: 'url-health-checker',
@@ -37,6 +37,7 @@ export class UrlHealthCheckerComponent implements OnInit, OnDestroy {
     public isLoading: WritableSignal<boolean> = signal<boolean>(true);
 
     private readonly _destroy: Subject<void> = new Subject();
+    private _isLiveCheckRequested = false;
     private readonly _healthCheckService: HealthCheckService;
 
     constructor(healthCheckService: HealthCheckService) {
@@ -47,37 +48,20 @@ export class UrlHealthCheckerComponent implements OnInit, OnDestroy {
 
         this.isSecure.set(this.url.toLowerCase().startsWith('https://'));
 
-        const target = this.port > 0 ? `${this.host}:${this.port}` : this.host;
+        if (!this.linkReference) {
+            this.runLiveCheck();
+            return;
+        }
 
-        this._healthCheckService.check(target, this.isSecure(), this.linkReference)
-            .pipe(
-                first(),
-                takeUntil(this._destroy),
-                finalize(() => this.isLoading.set(false))
-            )
-            .subscribe({
-                next: (response: any) => {
-                    if (response.StatusCode.toString()[0] === '2' || response.StatusCode.toString()[0] === '3') {
-                        this.status.set('up');
-                        this.statusDescription.set('Service is reachable.');
-                    } else if (response.StatusCode.toString()[0] === '4') {
-                        this.status.set('warning');
-                        this.statusDescription.set(`Service has returned an '${response.StatusDescription}' response.`);
-                    } else {
-                        this.status.set('down');
-                        this.statusDescription.set(response.StatusDescription);
-                    }
-                    this.responseTime.set(response.DurationInMilliseconds);
-                    this.isLoading.set(false);
-                    this.statusChanged.emit(this.status());
-                },
-                error: (error) => {
-                    this.status.set('down');
-                    this.statusDescription.set('Service is down.');
-                    this.responseTime.set(0);
-                    this.isLoading.set(false);
-                    this.statusChanged.emit(this.status());
-                    console.error(error);
+        // Show the result the backend recorded on its last background check.
+        // Only a link it has never checked is checked live from here.
+        this._healthCheckService.watch(this.linkReference)
+            .pipe(takeUntil(this._destroy))
+            .subscribe((result: IHealthCheckResult | null) => {
+                if (result) {
+                    this.applyResult(result.statusCode, result.statusDescription, result.durationInMilliseconds);
+                } else if (!this._isLiveCheckRequested) {
+                    this.runLiveCheck();
                 }
             });
     }
@@ -94,5 +78,50 @@ export class UrlHealthCheckerComponent implements OnInit, OnDestroy {
     public ngOnDestroy(): void {
         this._destroy.next();
         this._destroy.complete();
+    }
+
+    private runLiveCheck(): void {
+        this._isLiveCheckRequested = true;
+        const target = this.port > 0 ? `${this.host}:${this.port}` : this.host;
+
+        this._healthCheckService.check(target, this.isSecure(), this.linkReference)
+            .pipe(
+                first(),
+                takeUntil(this._destroy),
+                finalize(() => this.isLoading.set(false))
+            )
+            .subscribe({
+                next: (response: any) => this.applyResult(
+                    response.StatusCode,
+                    response.StatusDescription,
+                    response.DurationInMilliseconds
+                ),
+                error: (error) => {
+                    this.status.set('down');
+                    this.statusDescription.set('Service is down.');
+                    this.responseTime.set(0);
+                    this.isLoading.set(false);
+                    this.statusChanged.emit(this.status());
+                    console.error(error);
+                }
+            });
+    }
+
+    private applyResult(statusCode: number, statusDescription: string | null, durationInMilliseconds: number): void {
+        const statusClass = statusCode.toString()[0];
+
+        if (statusClass === '2' || statusClass === '3') {
+            this.status.set('up');
+            this.statusDescription.set('Service is reachable.');
+        } else if (statusClass === '4') {
+            this.status.set('warning');
+            this.statusDescription.set(`Service has returned an '${statusDescription}' response.`);
+        } else {
+            this.status.set('down');
+            this.statusDescription.set(statusDescription ?? 'Service is down.');
+        }
+        this.responseTime.set(durationInMilliseconds);
+        this.isLoading.set(false);
+        this.statusChanged.emit(this.status());
     }
 }

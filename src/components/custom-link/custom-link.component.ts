@@ -6,6 +6,8 @@ import { Subject, takeUntil } from 'rxjs';
 import { IStatModel } from '../../services/stats-service/types/stat-model.type';
 import { IColumn } from '../../services/link-service/types/column.type';
 import { PendingRequestCancellationService } from '../../services/pending-request-cancellation.service';
+import { WebSocketKey } from '../../services/websocket-service/types/web-socket.key';
+import { findContainerStats, formatBytes } from '../../core/container-stats';
 
 @Component({
     selector: 'custom-link',
@@ -94,6 +96,62 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
         if (opensInCurrentTab) {
             this._pendingRequestCancellationService.cancelAll();
         }
+    }
+
+    /** CPU and memory of the container behind this link, if one matches its name. */
+    public containerStats(): IStatModel | null {
+        return findContainerStats(this.item?.name, this.stats());
+    }
+
+    public formatUsage(usage: IStatModel): string {
+        return `${Math.round(usage.cpuUsage.percentage ?? 0)}% · ${formatBytes(usage.memoryUsage.used)}`;
+    }
+
+    public describeUsage(usage: IStatModel): string {
+        return `Container ${usage.name}: CPU ${Math.round((usage.cpuUsage.percentage ?? 0) * 10) / 10}%, ` +
+            `memory ${formatBytes(usage.memoryUsage.used)} (${usage.memoryUsage.percentage ?? 0}% of host)`;
+    }
+
+    public isUsageHigh(usage: IStatModel): boolean {
+        return (usage.cpuUsage.percentage ?? 0) >= 80 || (usage.memoryUsage.percentage ?? 0) >= 50;
+    }
+
+    /**
+     * The feed behind this link's widget, matching the widget the template
+     * shows for the link's name.
+     */
+    public widgetKey(): WebSocketKey | null {
+        const name = this.item?.name?.toUpperCase() ?? '';
+
+        if (name === 'PLEX') {
+            return WebSocketKey.PlexActivity;
+        }
+        if (name.includes('PIHOLE')) {
+            return WebSocketKey.PiHoleActivity;
+        }
+        if (name.includes('QBITTORRENT')) {
+            return WebSocketKey.QBitTorrentStats;
+        }
+        if (name.includes('TAUTULLI')) {
+            return WebSocketKey.TautulliStats;
+        }
+        if (name === 'RADARR') {
+            return WebSocketKey.RadarrActivity;
+        }
+        if (name === 'SONARR') {
+            return WebSocketKey.SonarrActivity;
+        }
+        if (name === 'LIDARR') {
+            return WebSocketKey.LidarrActivity;
+        }
+        if (name === 'READARR') {
+            return WebSocketKey.ReadarrActivity;
+        }
+        if (name.includes('UPTIME KUMA')) {
+            return WebSocketKey.UptimeKumaActivity;
+        }
+
+        return null;
     }
 
     public getLastClickedStatus(): 'never' | 'recent' | 'week' | 'month' {

@@ -1,7 +1,8 @@
-import { Component, Input, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
+import { Component, computed, Input, OnDestroy, OnInit, Signal, signal, WritableSignal } from '@angular/core';
 import { finalize, Subject, takeUntil } from 'rxjs';
 import { ILink } from '../../../../services/link-service/types/link.type';
 import { ILidarrActivity, ILidarrHealth } from '../../../../services/lidarr-service/types/lidarr-activity.type';
+import { groupByType } from '../../../../core/group-by-type';
 import { LidarrService } from '../../../../services/lidarr-service/lidarr.service';
 
 @Component({
@@ -17,7 +18,7 @@ export class LidarrDetailsComponent implements OnInit, OnDestroy {
 
     public activity: WritableSignal<ILidarrActivity | null> = signal<ILidarrActivity | null>(null);
     public readonly Object = Object;
-    public groupedHealth: any | null = null;
+    public readonly groupedHealth: Signal<Record<string, Array<ILidarrHealth>>> = computed(() => groupByType(this.activity()?.health));
     public isLoading: WritableSignal<boolean> = signal<boolean>(true);
 
     private readonly _destroy: Subject<void> = new Subject();
@@ -36,8 +37,6 @@ export class LidarrDetailsComponent implements OnInit, OnDestroy {
             .subscribe({
                 next: (activity: ILidarrActivity) => {
                     this.activity.set(activity);
-                    // @ts-ignore
-                    this.groupedHealth = Object.groupBy(this.activity()!.health, (x: any) => x.type);
                     this.isLoading.set(false);
                 },
                 error: () => this.isLoading.set(false)
@@ -48,8 +47,6 @@ export class LidarrDetailsComponent implements OnInit, OnDestroy {
             .pipe(takeUntil(this._destroy))
             .subscribe((activity: ILidarrActivity) => {
                 this.activity.set(activity);
-                // @ts-ignore
-                this.groupedHealth = Object.groupBy(this.activity()!.health, (x: any) => x.type);
                 this.isLoading.set(false);
             });
 

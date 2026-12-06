@@ -154,6 +154,15 @@ public class HealthCheckServiceTests
             return Task.FromResult(_record?.LinkIdentifier == linkIdentifier ? _record : null);
         }
 
+        public Task<IReadOnlyList<HealthCheckHistoryRecord>> GetLatestForAllAsync(
+            CancellationToken cancellationToken = default)
+        {
+            IReadOnlyList<HealthCheckHistoryRecord> records = _record is null
+                ? Array.Empty<HealthCheckHistoryRecord>()
+                : new[] { _record };
+            return Task.FromResult(records);
+        }
+
         public Task<int> DeleteOlderThanAsync(
             DateTime cutoff,
             CancellationToken cancellationToken = default)

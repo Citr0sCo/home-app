@@ -1,5 +1,5 @@
 using HomeBoxLanding.Api.Features.Settings;
-using HomeBoxLanding.Api.Core.Events.Types;
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Features.Links;
 using HomeBoxLanding.Api.Features.PiHole.Types;
 using HomeBoxLanding.Api.Features.WebSockets.Types;
@@ -7,13 +7,12 @@ using Newtonsoft.Json;
 
 namespace HomeBoxLanding.Api.Features.PiHole;
 
-public class PiHoleService : ISubscriber
+public class PiHoleService : DemandAwarePoller
 {
     private readonly LinksService _linksService;
-    private bool _isStarted = false;
     private readonly Dictionary<string, string> _sessions = new Dictionary<string, string>();
 
-    public PiHoleService(LinksService linksService)
+    public PiHoleService(LinksService linksService, IPollingDemand? demand = null) : base(demand)
     {
         _linksService = linksService;
     }
@@ -123,65 +122,65 @@ public class PiHoleService : ISubscriber
         _sessions.Remove(baseUrl);
     }
 
-    public void OnStarted()
+    protected override string PollerName => "Pi-hole";
+
+    public static string SnapshotKey(Guid identifier) => $"{WebSocketKey.PiHoleActivity}:{identifier}";
+
+    public Snapshot<PiHoleActivityResponse> GetLatestActivity(Guid identifier)
     {
-        _isStarted = true;
-
-        Task.Run(() =>
-        {
-            while (_isStarted)
-            {
-                var linkService = new LinksService(new LinksRepository());
-                var piHoleLinks = linkService.GetAllLinks().Links.Where(x => x.Name.ToUpper().Contains("PIHOLE"));
-
-                var activities = new Dictionary<Guid, PiHoleActivityResponse>();
-
-                foreach (var link in piHoleLinks)
-                {
-                    activities.Add(link.Identifier!.Value, GetActivity(link.Identifier!.Value));
-                }
-
-                WebSockets.WebSocketManager.Instance().SendToAllClients(WebSocketKey.PiHoleActivity, new
-                {
-                    Response = new
-                    {
-                        Data = new
-                        {
-                            Activities = activities.Select(x => new
-                            {
-                                Identifier = x.Value.Identifier,
-                                Queries = new
-                                {
-                                    Total = x.Value.Queries?.Total,
-                                    Blocked = x.Value.Queries?.Blocked,
-                                    PercentBlocked = Math.Round(x.Value.Queries?.PercentBlocked ?? 0, 2),
-                                },
-                                Clients = new
-                                {
-                                    Total = x.Value.Clients?.Total,
-                                }
-                            }).ToList()
-                        }
-                    }
-                });
-
-                Thread.Sleep(5000);
-            }
-        }, CancellationToken.None);
+        Demand.RecordRequest();
+        return SnapshotStore.Shared.GetOrFetch(SnapshotKey(identifier), () => GetActivity(identifier));
     }
 
-    public void OnStopping()
+    protected override void Poll()
     {
-        _isStarted = false;
+        var linkService = new LinksService(new LinksRepository());
+        var piHoleLinks = linkService.GetAllLinks().Links.Where(x => x.Name.ToUpper().Contains("PIHOLE"));
+
+        var activities = new Dictionary<Guid, PiHoleActivityResponse>();
+
+        foreach (var link in piHoleLinks)
+        {
+            activities.Add(link.Identifier!.Value, GetActivity(link.Identifier!.Value));
+        }
+
+        var recordedAt = DateTime.UtcNow;
+
+        foreach (var (identifier, value) in activities)
+            SnapshotStore.Shared.Set(SnapshotKey(identifier), value, recordedAt);
+
+        WebSockets.WebSocketManager.Instance().SendToAllClients(WebSocketKey.PiHoleActivity, new
+        {
+            Response = new
+            {
+                Data = new
+                {
+                    Activities = activities.Select(x => new
+                    {
+                        Identifier = x.Value.Identifier,
+                        Queries = new
+                        {
+                            Total = x.Value.Queries?.Total,
+                            Blocked = x.Value.Queries?.Blocked,
+                            PercentBlocked = Math.Round(x.Value.Queries?.PercentBlocked ?? 0, 2),
+                        },
+                        Clients = new
+                        {
+                            Total = x.Value.Clients?.Total,
+                        }
+                    }).ToList()
+                }
+            }
+        }, recordedAt);
+    }
+
+    public override void OnStopping()
+    {
+        base.OnStopping();
 
         foreach (var session in _sessions)
         {
             DeleteSession(session.Key, session.Value);
         }
-    }
-
-    public void OnStopped()
-    {
-        // Do nothing
     }
 }
