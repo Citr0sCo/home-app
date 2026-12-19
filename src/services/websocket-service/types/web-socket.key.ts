@@ -5,6 +5,7 @@ export enum WebSocketKey {
     PlexActivity = 'PlexActivity',
     PiHoleActivity = 'PiHoleActivity',
     QBitTorrentStats = 'QBitTorrentStats',
+    NzbGetStats = 'NzbGetStats',
     TautulliStats = 'TautulliStats',
     RadarrActivity = 'RadarrActivity',
     SonarrActivity = 'SonarrActivity',

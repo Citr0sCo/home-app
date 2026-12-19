@@ -68,6 +68,9 @@
         @if (showWidgets() && item!.name.toUpperCase().indexOf('QBITTORRENT') > -1) {
             <qbittorrent-details [item]="item"></qbittorrent-details>
         }
+        @if (showWidgets() && item!.name.toUpperCase().indexOf('NZBGET') > -1) {
+            <nzbget-details [item]="item"></nzbget-details>
+        }
         @if (showWidgets() && (item!.name.toUpperCase().indexOf('SOULSEEK') > -1 || item!.name.toUpperCase().indexOf('SLSKD') > -1)) {
             <soulseek-details [item]="item"></soulseek-details>
         }

@@ -8,6 +8,7 @@ import { ColumnMapper } from './link-service/column.mapper';
 import { FolderMapper } from './link-service/folder.mapper';
 import { LinkMapper } from './link-service/link.mapper';
 import { LocationMapper } from './location-service/location.mapper';
+import { NzbGetMapper } from './nzbget-service/nzbget.mapper';
 import { NotepadMapper } from './notepad-service/notepad.mapper';
 import { PiHoleMapper } from './pihole-service/pi-hole.mapper';
 import { QBitTorrentMapper } from './qbittorrent-service/qbittorrent.mapper';
@@ -356,6 +357,27 @@ describe('service mappers', () => {
             totalLeeches: 0,
             downloadedLast30Days: 0,
             uploadedLast30Days: 0
+        });
+    });
+
+    it('maps NZBGet stats from websocket payloads', () => {
+        expect(NzbGetMapper.mapActivities({ Response: { Data: { Activities: [{
+            Identifier: 'nzbget-1',
+            ActiveCount: 2,
+            JobsLast30Days: 14,
+            DownloadedLast30Days: 314572800
+        }] } } })).toEqual([{
+            identifier: 'nzbget-1',
+            activeCount: 2,
+            jobsLast30Days: 14,
+            downloadedLast30Days: 314572800
+        }]);
+
+        expect(NzbGetMapper.mapStats({ Identifier: 'nzbget-1' })).toEqual({
+            identifier: 'nzbget-1',
+            activeCount: 0,
+            jobsLast30Days: 0,
+            downloadedLast30Days: 0
         });
     });
 

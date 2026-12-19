@@ -1,0 +1,26 @@
+@if (isLoading()) {
+  <widget-skeleton></widget-skeleton>
+} @else if (stats()) {
+  <div class="nzbget__details">
+    <div class="o-grid o-grid--static">
+      <div class="o-grid__col o-grid__col--equal">
+        <div class="c-widget-stat nzbget-stat">
+          {{ stats()!.activeCount }}
+          <div class="small">Active</div>
+        </div>
+      </div>
+      <div class="o-grid__col o-grid__col--equal">
+        <div class="c-widget-stat nzbget-stat">
+          {{ stats()!.jobsLast30Days }}
+          <div class="small">History</div>
+        </div>
+      </div>
+      <div class="o-grid__col o-grid__col--equal">
+        <div class="c-widget-stat nzbget-stat">
+          {{ formattedDownloadedLast30Days() }}
+          <div class="small">Downloaded</div>
+        </div>
+      </div>
+    </div>
+  </div>
+}
