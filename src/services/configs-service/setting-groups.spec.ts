@@ -2,7 +2,7 @@ import { groupSettingsByApp } from './setting-groups';
 import { ISetting } from './types/setting.type';
 
 function setting(key: string, isConfigured: boolean = false): ISetting {
-    return { key, environmentVariable: key.toUpperCase(), label: key, description: '', value: isConfigured ? 'x' : '', isSecret: true, isConfigured };
+    return { key, label: key, description: '', value: isConfigured ? 'x' : '', isSecret: true, isConfigured };
 }
 
 describe('groupSettingsByApp', () => {

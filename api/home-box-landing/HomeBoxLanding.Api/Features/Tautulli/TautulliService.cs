@@ -52,7 +52,7 @@ public class TautulliService : DemandAwarePoller
     {
         try
         {
-            var apiKey = SettingsService.ResolveValue("ASPNETCORE_TAUTULLI_API_KEY");
+            var apiKey = SettingsService.ResolveValue("tautulliApiKey");
             var url = $"{baseUrl}/api/v2?apikey={Uri.EscapeDataString(apiKey ?? string.Empty)}&cmd={command}";
             using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
             using var result = httpClient.GetAsync(url).Result;

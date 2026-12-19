@@ -12,7 +12,6 @@ export class ConfigsMapper {
     public static mapSetting(response: any): ISetting {
         return {
             key: response.Key,
-            environmentVariable: response.EnvironmentVariable,
             label: response.Label,
             description: response.Description,
             value: response.Value,

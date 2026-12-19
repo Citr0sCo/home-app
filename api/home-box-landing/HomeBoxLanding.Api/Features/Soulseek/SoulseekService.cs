@@ -95,7 +95,7 @@ public class SoulseekService : ISubscriber
     {
         try
         {
-            var apiKey = SettingsService.ResolveValue("ASPNETCORE_SOULSEEK_API_KEY");
+            var apiKey = SettingsService.ResolveValue("soulseekApiKey");
 
             if (string.IsNullOrWhiteSpace(apiKey))
                 return null;

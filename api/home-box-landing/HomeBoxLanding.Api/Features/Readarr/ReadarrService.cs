@@ -50,7 +50,7 @@ public class ReadarrService : DemandAwarePoller
     {
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(20);
-        var result = httpClient.GetAsync($"{link.Url}api/v1/author?apiKey={SettingsService.ResolveValue("ASPNETCORE_READARR_API_KEY")}").Result;
+        var result = httpClient.GetAsync($"{link.Url}api/v1/author?apiKey={SettingsService.ResolveValue("readarrApiKey")}").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         List<ReadarrTrack>? parsedResponse;
@@ -71,7 +71,7 @@ public class ReadarrService : DemandAwarePoller
     {
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(20);
-        var result = httpClient.GetAsync($"{link.Url}api/v1/queue?apiKey={SettingsService.ResolveValue("ASPNETCORE_READARR_API_KEY")}").Result;
+        var result = httpClient.GetAsync($"{link.Url}api/v1/queue?apiKey={SettingsService.ResolveValue("readarrApiKey")}").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         ReadarrQueue? parsedResponse;
@@ -92,7 +92,7 @@ public class ReadarrService : DemandAwarePoller
     {
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(20);
-        var result = httpClient.GetAsync($"{link.Url}api/v1/health?apiKey={SettingsService.ResolveValue("ASPNETCORE_READARR_API_KEY")}").Result;
+        var result = httpClient.GetAsync($"{link.Url}api/v1/health?apiKey={SettingsService.ResolveValue("readarrApiKey")}").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         List<ReadarrHealth>? parsedResponse;
