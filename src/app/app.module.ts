@@ -6,6 +6,7 @@ import { HomePageComponent } from '../pages/home-page/home-page.component';
 import { WeatherService } from '../services/weather-service/weather.service';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { pendingRequestCancellationInterceptor } from '../services/pending-request-cancellation.interceptor';
+import { snapshotFreshnessInterceptor } from '../services/snapshot-freshness.interceptor';
 import { LinkService } from '../services/link-service/link.service';
 import { UrlHealthCheckerComponent } from '../components/url-health-checker/url-health-checker.component';
 import { LocationService } from '../services/location-service/location.service';
@@ -13,6 +14,8 @@ import { LinkRepository } from '../services/link-service/link.repository';
 import { CustomLinkComponent } from '../components/custom-link/custom-link.component';
 import { StatService } from '../services/stats-service/stat.service';
 import { StatRepository } from '../services/stats-service/stat.repository';
+import { ContainerUsageService } from '../services/container-usage-service/container-usage.service';
+import { ContainerUsageRepository } from '../services/container-usage-service/container-usage.repository';
 import { PlexService } from '../services/plex-service/plex.service';
 import { PlexRepository } from '../services/plex-service/plex.repository';
 import { BuildService } from '../services/build-service/build.service';
@@ -68,7 +71,6 @@ import {
 import { UptimeKumaService } from '../services/uptime-kuma-service/uptime-kuma.service';
 import { UptimeKumaRepository } from '../services/uptime-kuma-service/uptime-kuma-repository';
 import { WidgetSkeletonComponent } from '../components/widget-skeleton/widget-skeleton.component';
-import { ServerStatsPageComponent } from '../pages/server-stats-page/server-stats-page.component';
 import { SettingsPageComponent } from '../pages/settings-page/settings-page.component';
 import { QBitTorrentDetailsComponent } from '../components/custom-link/custom-details/qbittorrent-details/qbittorrent-details.component';
 import { QBitTorrentService } from '../services/qbittorrent-service/qbittorrent.service';
@@ -79,14 +81,12 @@ import { TautulliRepository } from '../services/tautulli-service/tautulli.reposi
 import { SoulseekDetailsComponent } from '../components/custom-link/custom-details/soulseek-details/soulseek-details.component';
 import { SoulseekService } from '../services/soulseek-service/soulseek.service';
 import { SoulseekRepository } from '../services/soulseek-service/soulseek.repository';
-import { HealthCheckHistoryRepository } from '../services/health-check-service/health-check-history.repository';
 
 @NgModule({
     declarations: [
         AppComponent,
         HomePageComponent,
         FuelPricesPageComponent,
-        ServerStatsPageComponent,
         SettingsPageComponent,
         UrlHealthCheckerComponent,
         CustomLinkComponent,
@@ -144,6 +144,8 @@ import { HealthCheckHistoryRepository } from '../services/health-check-service/h
         LinkRepository,
         StatService,
         StatRepository,
+        ContainerUsageService,
+        ContainerUsageRepository,
         PlexService,
         PlexRepository,
         BuildService,
@@ -172,8 +174,7 @@ import { HealthCheckHistoryRepository } from '../services/health-check-service/h
         TautulliRepository,
         SoulseekService,
         SoulseekRepository,
-        HealthCheckHistoryRepository,
-        provideHttpClient(withInterceptors([pendingRequestCancellationInterceptor]))
+        provideHttpClient(withInterceptors([pendingRequestCancellationInterceptor, snapshotFreshnessInterceptor]))
     ]
 })
 export class AppModule {

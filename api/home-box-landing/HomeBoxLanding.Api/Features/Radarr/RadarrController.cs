@@ -1,5 +1,7 @@
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Features.Links;
 using HomeBoxLanding.Api.Features.Radarr.Types;
+using HomeBoxLanding.Api.Features.WebSockets.Types;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HomeBoxLanding.Api.Features.Radarr;
@@ -18,6 +20,8 @@ public class RadarrController : ControllerBase
     [HttpGet("activity")]
     public RadarrActivityResponse GetActivity()
     {
-        return _service.GetActivity();
+        var snapshot = _service.GetLatestActivity();
+        SnapshotHeaders.Apply(Response, WebSocketKey.RadarrActivity, snapshot.RecordedAt);
+        return snapshot.Value;
     }
 }

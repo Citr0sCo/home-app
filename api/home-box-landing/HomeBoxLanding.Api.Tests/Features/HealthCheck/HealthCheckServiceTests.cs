@@ -154,13 +154,13 @@ public class HealthCheckServiceTests
             return Task.FromResult(_record?.LinkIdentifier == linkIdentifier ? _record : null);
         }
 
-        public Task<List<HealthCheckHistoryRecord>> GetSinceAsync(
-            DateTime since,
+        public Task<IReadOnlyList<HealthCheckHistoryRecord>> GetLatestForAllAsync(
             CancellationToken cancellationToken = default)
         {
-            return Task.FromResult(_record is not null && _record.RecordedAt >= since
-                ? new List<HealthCheckHistoryRecord> { _record }
-                : new List<HealthCheckHistoryRecord>());
+            IReadOnlyList<HealthCheckHistoryRecord> records = _record is null
+                ? Array.Empty<HealthCheckHistoryRecord>()
+                : new[] { _record };
+            return Task.FromResult(records);
         }
 
         public Task<int> DeleteOlderThanAsync(

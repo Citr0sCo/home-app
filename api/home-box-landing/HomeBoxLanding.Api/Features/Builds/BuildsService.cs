@@ -38,10 +38,7 @@ public class BuildsService
 
         var logFile = _shellService.Run("echo output_$(date +%Y-%m-%d-%H-%M).log")
             .TrimEnd(Environment.NewLine.ToCharArray());
-        _shellService.RunOnHost($"touch {rootFolder}/{logFile}");
-
-        Thread.Sleep(1000);
-
+        // `>>` creates the log file, and the loop below waits until it exists.
         _shellService.RunOnHost($"bash {rootFolder}/update-all-via-web.sh >> {rootFolder}/{logFile} 2>&1");
 
         var logPath = $"/host/tools/updater/{logFile}";

@@ -1,5 +1,7 @@
 using HomeBoxLanding.Api.Core.Events.Types;
 using HomeBoxLanding.Api.Features.Links;
+using HomeBoxLanding.Api.Features.WebSockets.Types;
+using WebSocketManager = HomeBoxLanding.Api.Features.WebSockets.WebSocketManager;
 
 namespace HomeBoxLanding.Api.Features.HealthCheck;
 
@@ -8,6 +10,7 @@ public class HealthCheckBackgroundService : ISubscriber
     private static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(15);
 
     private readonly ILinksRepository _linksRepository;
+    private readonly IHealthCheckHistoryRepository _historyRepository;
     private readonly HealthCheckService _healthCheckService;
     private CancellationTokenSource? _lifetimeCancellation;
     private Task? _healthCheckTask;
@@ -18,9 +21,8 @@ public class HealthCheckBackgroundService : ISubscriber
         IHealthCheckHistoryRepository? historyRepository = null)
     {
         _linksRepository = linksRepository ?? new LinksRepository();
-        _healthCheckService = new HealthCheckService(
-            httpClientFactory,
-            historyRepository ?? new HealthCheckHistoryRepository());
+        _historyRepository = historyRepository ?? new HealthCheckHistoryRepository();
+        _healthCheckService = new HealthCheckService(httpClientFactory, _historyRepository);
     }
 
     public void OnStarted()
@@ -53,6 +55,7 @@ public class HealthCheckBackgroundService : ISubscriber
             try
             {
                 await CheckAllLinksAsync(cancellationToken).ConfigureAwait(false);
+                await BroadcastLatestResultsAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -73,6 +76,17 @@ public class HealthCheckBackgroundService : ISubscriber
                 return;
             }
         }
+    }
+
+    private async Task BroadcastLatestResultsAsync(CancellationToken cancellationToken)
+    {
+        var records = await _historyRepository
+            .GetLatestForAllAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        WebSocketManager.Instance().SendToAllClients(
+            WebSocketKey.HealthCheckResults,
+            HealthCheckResults.ToResponse(records));
     }
 
     private async Task CheckAllLinksAsync(CancellationToken cancellationToken)

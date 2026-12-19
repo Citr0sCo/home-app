@@ -105,6 +105,24 @@ describe('service mappers', () => {
         })]);
     });
 
+    it('maps fuel stations without a brand and tolerates a missing station list', () => {
+        expect(FuelPriceMapper.generateColourFromBrand(null)).toEqual({ colour: '#414141', logo: '' });
+        expect(FuelPriceMapper.generateColourFromBrand(undefined)).toEqual({ colour: '#414141', logo: '' });
+
+        expect(FuelPriceMapper.map([
+            { Identifier: 'no-brand', Brand: null },
+            { Identifier: 'missing-brand' },
+            { Identifier: 'tesco', Brand: 'Tesco' }
+        ])).toEqual([
+            expect.objectContaining({ identifier: 'no-brand', colour: '#414141', logo: '' }),
+            expect.objectContaining({ identifier: 'missing-brand', colour: '#414141', logo: '' }),
+            expect.objectContaining({ identifier: 'tesco', colour: '#00539F' })
+        ]);
+
+        expect(FuelPriceMapper.map(null)).toEqual([]);
+        expect(FuelPriceMapper.map(undefined)).toEqual([]);
+    });
+
     it('maps media activity payloads and websocket envelopes', () => {
         const health = [{ Type: 'warning', Message: 'Missing metadata', WwkiUrl: '/wiki', Source: 'server' }];
         const payload = {
@@ -143,7 +161,7 @@ describe('service mappers', () => {
     it('maps links, folders, columns, and their API representations', () => {
         const apiLink = {
             Identifier: 'link-1',
-            containerName: 'container',
+            ContainerName: 'container',
             Name: 'Dashboard',
             Url: 'https://example.test',
             Host: 'example.test',

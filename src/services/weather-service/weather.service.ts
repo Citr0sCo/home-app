@@ -1,10 +1,11 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { map, Observable, of } from 'rxjs';
+import { map, Observable, of, switchMap } from 'rxjs';
 import { IWeatherData } from './types/weather-data.type';
 import { WeatherMapper } from './weather.mapper';
 import { ConfigsService } from '../configs-service/configs.service';
-import { IConfigs } from '../configs-service/types/configs.type';
+
+export const WEATHER_CACHE_DURATION_MS = 1000 * 60 * 60;
 
 @Injectable()
 export class WeatherService {
@@ -12,26 +13,20 @@ export class WeatherService {
     private _httpClient: HttpClient;
     private _cachedWeather: IWeatherData | null = null;
     private _configsService: ConfigsService;
-    private _configs: IConfigs | null = null;
 
     constructor(httpClient: HttpClient, configsService: ConfigsService) {
         this._httpClient = httpClient;
         this._configsService = configsService;
-
-        this._configsService.getAllConfigs()
-            .subscribe((configs) => {
-                this._configs = configs;
-            });
     }
 
+    /**
+     * Returns the cached weather while it is fresher than WEATHER_CACHE_DURATION_MS,
+     * otherwise fetches live weather.
+     */
     public getWeatherFor(latitude: number | null, longitude: number | null): Observable<IWeatherData | null> {
 
-        if (localStorage.getItem('cachedWeather')) {
+        if (this._cachedWeather === null && localStorage.getItem('cachedWeather')) {
             this._cachedWeather = JSON.parse(`${localStorage.getItem('cachedWeather')}`);
-        }
-
-        if (this._cachedWeather !== null) {
-            return of(this._cachedWeather);
         }
 
         return this.getLiveWeather(latitude, longitude);
@@ -42,9 +37,7 @@ export class WeatherService {
         if (this._cachedWeather !== null && !force) {
             const differenceInTime = new Date().getTime() - new Date(this._cachedWeather.timestamp).getTime();
 
-            const hourInMilliseconds = 1000 * 60 * 60;
-
-            if (differenceInTime < hourInMilliseconds) {
+            if (differenceInTime < WEATHER_CACHE_DURATION_MS) {
                 return of(this._cachedWeather);
             }
         }
@@ -53,12 +46,16 @@ export class WeatherService {
             return of(null);
         }
 
-        return this._httpClient.get(`https://api.openweathermap.org/data/2.5/weather?lat=${latitude}&lon=${longitude}&appid=${this._configs?.weatherApiKey}&units=metric`)
-            .pipe(map((response) => {
-                localStorage.setItem('cachedWeather', JSON.stringify(WeatherMapper.map(response)));
-                this._cachedWeather = WeatherMapper.map(response);
-                return WeatherMapper.map(response);
-            }));
+        return this._configsService.getAllConfigs()
+            .pipe(
+                switchMap((configs) => this._httpClient.get(`https://api.openweathermap.org/data/2.5/weather?lat=${latitude}&lon=${longitude}&appid=${configs.weatherApiKey}&units=metric`)),
+                map((response) => {
+                    const weather = WeatherMapper.map(response);
+                    localStorage.setItem('cachedWeather', JSON.stringify(weather));
+                    this._cachedWeather = weather;
+                    return weather;
+                })
+            );
     }
 
 }

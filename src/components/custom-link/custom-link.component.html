@@ -10,21 +10,29 @@
                     }
                     <div class="o-grid__col link__name">
                         @if (showIcon()) {
-                            <img [src]="item!.iconUrl" alt="{{ item!.name }} Logo" (error)="handleIconError()">
+                            <img [src]="item!.iconUrl" alt="{{ item!.name }} Logo" loading="lazy" decoding="async"
+                                 (error)="handleIconError()">
                         }
                         <div class="link__name-text">
                             <span class="link__label">{{ item!.name }}</span>
-                            <small [class]="'link__last-clicked ' + (isLoadingLastAccess() ? 'link__last-clicked--loading' : 'link__last-clicked--' + getLastClickedStatus())"
-                                   [attr.role]="isLoadingLastAccess() ? 'status' : null"
-                                   [attr.aria-label]="isLoadingLastAccess() ? 'Loading last visited date' : null">
-                                @if (!isLoadingLastAccess()) {
-                                    @if (item!.lastClickedAt) {
-                                        {{ item!.lastClickedAt | timeago }}
-                                    } @else {
-                                        never
+                            <div class="link__meta">
+                                <small [class]="'link__last-clicked ' + (isLoadingLastAccess() ? 'link__last-clicked--loading' : 'link__last-clicked--' + getLastClickedStatus())"
+                                       [attr.role]="isLoadingLastAccess() ? 'status' : null"
+                                       [attr.aria-label]="isLoadingLastAccess() ? 'Loading last visited date' : null">
+                                    @if (!isLoadingLastAccess()) {
+                                        @if (item!.lastClickedAt) {
+                                            {{ item!.lastClickedAt | timeago }}
+                                        } @else {
+                                            never
+                                        }
                                     }
+                                </small>
+                                @if (containerStats(); as usage) {
+                                    <small class="link__usage" [class.link__usage--high]="isUsageHigh(usage)" [title]="describeUsage(usage)">
+                                        <i class="fas fa-microchip" aria-hidden="true"></i> {{ formatUsage(usage) }}
+                                    </small>
                                 }
-                            </small>
+                            </div>
                         </div>
                     </div>
                     @if (isEditModeEnabled()) {
@@ -45,6 +53,7 @@
                     }
                     <div class="o-grid__col o-grid__col--fixed">
                         <url-health-checker [url]="item!.url" [host]="item!.host" [port]="item!.port" [linkReference]="item!.identifier"
+                                            [freshnessKey]="showWidgets() ? widgetKey() : null"
                                             (statusChanged)="statusChanged.emit($event)"></url-health-checker>
                     </div>
                 </div>
@@ -93,6 +102,23 @@
                     <input class="form-control mt-1" type="text" placeholder="URL" formControlName="url">
                     <input class="form-control mt-1" type="text" placeholder="Host" formControlName="host">
                     <input class="form-control mt-1" type="number" placeholder="Port" formControlName="port">
+                    <select class="form-control mt-1" formControlName="containerName" aria-label="Docker container" title="Docker container whose CPU and memory this link shows">
+                        <option value="">Match by name ({{ automaticContainerName() ?? 'no match' }})</option>
+                        <option [value]="noContainer">Not a container</option>
+                        @let options = containerOptions();
+                        @if (optionsIn(options, 'stack').length > 0) {
+                            <optgroup label="Stacks (all containers added up)">
+                                @for (option of optionsIn(options, 'stack'); track option.name) {
+                                    <option [value]="option.name">{{ option.label }}</option>
+                                }
+                            </optgroup>
+                        }
+                        <optgroup label="Containers">
+                            @for (option of optionsIn(options, 'container'); track option.name) {
+                                <option [value]="option.name">{{ option.label }}</option>
+                            }
+                        </optgroup>
+                    </select>
                     @if (logoUpdated()) {
                         <div class="alert alert-success">
                             Logo uploaded!

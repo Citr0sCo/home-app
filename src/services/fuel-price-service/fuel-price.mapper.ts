@@ -3,6 +3,10 @@ import { IFuelPrice } from './types/fuel-price.type';
 export class FuelPriceMapper {
 
     public static map(response: any): Array<IFuelPrice> {
+        if (!Array.isArray(response)) {
+            return [];
+        }
+
         return response.map((fuelStation: any) => FuelPriceMapper.mapSingle(fuelStation));
     }
 
@@ -30,9 +34,10 @@ export class FuelPriceMapper {
         };
     }
 
-    public static generateColourFromBrand(brand: string): { colour: string; logo: string } {
+    public static generateColourFromBrand(brand: string | null | undefined): { colour: string; logo: string } {
 
-        brand = brand?.toLowerCase().trim();
+        // Stations from the gov feed can have no brand name; treat it as an unknown brand.
+        brand = (brand ?? '').toLowerCase().trim();
 
         if (brand.indexOf('tesco') > -1) {
             return {

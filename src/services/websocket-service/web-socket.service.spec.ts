@@ -1,5 +1,6 @@
 import { WebSocketService } from './web-socket.service';
 import { WebSocketKey } from './types/web-socket.key';
+import { DataFreshness } from '../../core/data-freshness';
 
 class FakeWebSocket {
     public static INSTANCES: Array<FakeWebSocket> = [];
@@ -25,6 +26,7 @@ describe('WebSocketService', () => {
 
     beforeEach(() => {
         localStorage.clear();
+        DataFreshness.reset();
         FakeWebSocket.INSTANCES = [];
         (globalThis as { WebSocket: typeof WebSocket }).WebSocket = FakeWebSocket as unknown as typeof WebSocket;
         Object.defineProperty(WebSocketService, '_INSTANCE', { value: null, writable: true });
@@ -87,5 +89,38 @@ describe('WebSocketService', () => {
         })]);
         expect(connectionStates).toEqual([true, false]);
         expect(localStorage.getItem('sessionId')).toBeNull();
+    });
+
+    it('replays the latest message to callbacks that subscribe after it arrived', () => {
+        const service = WebSocketService.instance();
+        service.handleMessage({ data: JSON.stringify({ Key: WebSocketKey.SonarrActivity, Data: { series: 1 } }) });
+        service.handleMessage({ data: JSON.stringify({ Key: WebSocketKey.SonarrActivity, Data: { series: 2 } }) });
+
+        const callback = vi.fn();
+        service.subscribe(WebSocketKey.SonarrActivity, callback);
+
+        expect(callback).toHaveBeenCalledOnce();
+        expect(callback).toHaveBeenCalledWith({ series: 2 });
+    });
+
+    it('does not call new subscribers for keys that have not sent anything', () => {
+        const service = WebSocketService.instance();
+        const callback = vi.fn();
+
+        service.subscribe(WebSocketKey.RadarrActivity, callback);
+
+        expect(callback).not.toHaveBeenCalled();
+    });
+
+    it('records when the backend fetched the data in a message', () => {
+        const service = WebSocketService.instance();
+
+        service.handleMessage({ data: JSON.stringify({
+            Key: WebSocketKey.SonarrActivity,
+            Data: {},
+            RecordedAt: '2026-12-06T12:00:00Z'
+        }) });
+
+        expect(DataFreshness.recordedAt(WebSocketKey.SonarrActivity)()).toEqual(new Date('2026-12-06T12:00:00Z'));
     });
 });

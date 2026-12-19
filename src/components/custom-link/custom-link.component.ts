@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, signal, WritableSignal } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, Signal, signal, WritableSignal } from '@angular/core';
 import { ILink } from '../../services/link-service/types/link.type';
 import { LinkService } from '../../services/link-service/link.service';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
@@ -6,6 +6,23 @@ import { Subject, takeUntil } from 'rxjs';
 import { IStatModel } from '../../services/stats-service/types/stat-model.type';
 import { IColumn } from '../../services/link-service/types/column.type';
 import { PendingRequestCancellationService } from '../../services/pending-request-cancellation.service';
+import { WebSocketKey } from '../../services/websocket-service/types/web-socket.key';
+import {
+    assignedContainerNames,
+    coveredContainers,
+    displayName,
+    findContainerStats,
+    formatBytes,
+    NO_CONTAINER,
+    resolveContainerStats,
+    stackStats
+} from '../../core/container-stats';
+
+export interface IContainerOption {
+    name: string;
+    label: string;
+    group: 'stack' | 'container';
+}
 
 @Component({
     selector: 'custom-link',
@@ -15,6 +32,8 @@ import { PendingRequestCancellationService } from '../../services/pending-reques
 })
 export class CustomLinkComponent implements OnInit, OnDestroy {
 
+    public readonly noContainer: string = NO_CONTAINER;
+
     @Input()
     public column: IColumn | null = null;
 
@@ -22,7 +41,7 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
     public item: ILink | null = null;
 
     @Input()
-    public stats: WritableSignal<Array<IStatModel>> = signal<Array<IStatModel>>(new Array<IStatModel>());
+    public stats: Signal<Array<IStatModel>> = signal<Array<IStatModel>>(new Array<IStatModel>());
 
     @Input()
     public isEditModeEnabled: WritableSignal<boolean> = signal<boolean>(false);
@@ -55,7 +74,8 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
         url: new FormControl('', Validators.required),
         host: new FormControl('', Validators.required),
         port: new FormControl('', Validators.required),
-        iconUrl: new FormControl('', Validators.required)
+        iconUrl: new FormControl('', Validators.required),
+        containerName: new FormControl('')
     });
 
     private readonly _linkService: LinkService;
@@ -74,7 +94,8 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
             url: new FormControl(this.item!.url, Validators.required),
             host: new FormControl(this.item!.host, Validators.required),
             port: new FormControl(this.item!.port, Validators.required),
-            iconUrl: new FormControl(this.item!.iconUrl, Validators.required)
+            iconUrl: new FormControl(this.item!.iconUrl, Validators.required),
+            containerName: new FormControl(this.item!.containerName ?? '')
         });
     }
 
@@ -84,26 +105,131 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
             return;
         }
 
-        event.preventDefault();
+        // Let the browser follow the href natively (so Ctrl/Cmd/middle-click
+        // still open a new tab) and record the click in the background.
         event.stopPropagation();
         this._linkService.recordLinkClickLocally(link);
-        this._pendingRequestCancellationService.cancelAll();
-        let navigated = false;
-        const navigate = (): void => {
-            if (navigated) {
-                return;
-            }
+        this._linkService.recordLinkClick(link.identifier);
 
-            navigated = true;
-            clearTimeout(timeoutId);
-            window.location.assign(link.url);
-        };
-        const timeoutId = setTimeout(navigate, 2000);
+        const opensInCurrentTab = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+        if (opensInCurrentTab) {
+            this._pendingRequestCancellationService.cancelAll();
+        }
+    }
 
-        this._linkService.recordLinkClick(link.identifier).subscribe({
-            complete: navigate,
-            error: navigate
-        });
+    /** CPU and memory of the container behind this link, if it has one. */
+    public containerStats(): IStatModel | null {
+        return resolveContainerStats(this.item, this.stats());
+    }
+
+    /**
+     * Stacks of two or more containers, then containers, from every docker
+     * host. Anything another link already shows is left out, including a
+     * stack one of whose containers is shown elsewhere and the containers of
+     * a stack shown elsewhere, so nothing is counted twice. The choice saved
+     * for this link always stays, even while it is not running.
+     */
+    public containerOptions(): Array<IContainerOption> {
+        const stats = this.stats();
+        const assigned = assignedContainerNames(this._linkService.allTrackedLinks(), stats, this.item?.identifier ?? null);
+        const saved = this.item?.containerName ?? null;
+        const savedStat = saved && saved !== NO_CONTAINER ? resolveContainerStats({ name: '', containerName: saved }, stats) : null;
+        const isSaved = (stat: IStatModel): boolean => savedStat?.name.toLowerCase() === stat.name.toLowerCase();
+
+        const choices = [...stackStats(stats).filter((stack) => stack.members!.length > 1), ...stats];
+        if (savedStat && !choices.some(isSaved)) {
+            choices.push(savedStat);
+        }
+
+        const options: Array<IContainerOption> = choices
+            .filter((stat) => isSaved(stat) || !coveredContainers(stat).some((name) => assigned.has(name)))
+            .map((stat) => ({
+                // A saved swarm task name keeps its value so the form shows it selected.
+                name: isSaved(stat) ? saved! : stat.name,
+                label: this.describeChoice(stat),
+                group: stat.members ? 'stack' as const : 'container' as const
+            }));
+
+        if (saved && saved !== NO_CONTAINER && !savedStat) {
+            const isStack = saved.startsWith('stack:');
+            const label = isStack ? `${displayName(saved.slice('stack:'.length))} stack` : displayName(saved);
+            options.push({ name: saved, label: `${label} (not running)`, group: isStack ? 'stack' : 'container' });
+        }
+
+        return options.sort((left, right) => left.label.localeCompare(right.label));
+    }
+
+    public optionsIn(options: Array<IContainerOption>, group: IContainerOption['group']): Array<IContainerOption> {
+        return options.filter((option) => option.group === group);
+    }
+
+    /** What matching by name would pick, shown on the automatic option ("outline stack"). */
+    public automaticContainerName(): string | null {
+        const match = findContainerStats(this.item?.name, this.stats());
+
+        if (!match) {
+            return null;
+        }
+
+        return match.members ? `${displayName(match.stack)} stack` : displayName(match.name);
+    }
+
+    public formatUsage(usage: IStatModel): string {
+        return `${Math.round(usage.cpuUsage.percentage ?? 0)}% · ${formatBytes(usage.memoryUsage.used)}`;
+    }
+
+    public describeUsage(usage: IStatModel): string {
+        const where = usage.nodes?.length ? ` on ${usage.nodes.join(', ')}` : '';
+        const what = usage.members
+            ? `Stack ${displayName(usage.stack)} (${usage.members.map(displayName).join(', ')})`
+            : `Container ${displayName(usage.name)}`;
+        return `${what}${where}: CPU ${Math.round((usage.cpuUsage.percentage ?? 0) * 10) / 10}%, ` +
+            `memory ${formatBytes(usage.memoryUsage.used)} (${Math.round((usage.memoryUsage.percentage ?? 0) * 10) / 10}% of host)`;
+    }
+
+    public isUsageHigh(usage: IStatModel): boolean {
+        return (usage.cpuUsage.percentage ?? 0) >= 80 || (usage.memoryUsage.percentage ?? 0) >= 50;
+    }
+
+    /**
+     * The feed behind this link's widget, matching the widget the template
+     * shows for the link's name.
+     */
+    public widgetKey(): WebSocketKey | null {
+        const name = this.item?.name?.toUpperCase() ?? '';
+
+        if (name === 'PLEX') {
+            return WebSocketKey.PlexActivity;
+        }
+        if (name.includes('PIHOLE')) {
+            return WebSocketKey.PiHoleActivity;
+        }
+        if (name.includes('QBITTORRENT')) {
+            return WebSocketKey.QBitTorrentStats;
+        }
+        if (name.includes('SOULSEEK') || name.includes('SLSKD')) {
+            return WebSocketKey.SoulseekStats;
+        }
+        if (name.includes('TAUTULLI')) {
+            return WebSocketKey.TautulliStats;
+        }
+        if (name === 'RADARR') {
+            return WebSocketKey.RadarrActivity;
+        }
+        if (name === 'SONARR') {
+            return WebSocketKey.SonarrActivity;
+        }
+        if (name === 'LIDARR') {
+            return WebSocketKey.LidarrActivity;
+        }
+        if (name === 'READARR') {
+            return WebSocketKey.ReadarrActivity;
+        }
+        if (name.includes('UPTIME KUMA')) {
+            return WebSocketKey.UptimeKumaActivity;
+        }
+
+        return null;
     }
 
     public getLastClickedStatus(): 'never' | 'recent' | 'week' | 'month' {
@@ -127,7 +253,7 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
 
         this._linkService.updateLink({
             identifier: this.item!.identifier,
-            containerName: this.item!.containerName,
+            containerName: this.form.get('containerName')!.value || null,
             name: this.form.get('name')!.value,
             url: this.form.get('url')!.value,
             host: this.form.get('host')!.value,
@@ -195,4 +321,8 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
         this._destroy.next();
     }
 
+    private describeChoice(stat: IStatModel): string {
+        const name = stat.members ? `${displayName(stat.stack)} (${stat.members.length} containers)` : displayName(stat.name);
+        return stat.nodes?.length ? `${name} · ${stat.nodes.join(', ')}` : name;
+    }
 }

@@ -2,6 +2,7 @@ import { environment } from '../../environments/environment';
 import { WebSocketKey } from './types/web-socket.key';
 import { Stack } from '../../core/stack';
 import { Subject } from 'rxjs';
+import { DataFreshness } from '../../core/data-freshness';
 
 export class WebSocketService {
 
@@ -22,6 +23,7 @@ export class WebSocketService {
     private _webSocket: WebSocket | null = null;
     private _queueTimer: ReturnType<typeof setInterval> | null = null;
     private _subscribers: Map<WebSocketKey, Array<(payload: any) => void>> = new Map<WebSocketKey, Array<(payload: any) => void>>();
+    private _lastPayloads: Map<WebSocketKey, any> = new Map<WebSocketKey, any>();
 
     private constructor() {
         if (location.href.indexOf('https') > -1 || location.href.indexOf('localhost') > -1) {
@@ -66,6 +68,12 @@ export class WebSocketService {
     }
 
     public subscribe(key: WebSocketKey, callback: (payload: any) => void): void {
+        // Widgets created after a message arrived get the latest one at once
+        // instead of waiting for the next poll.
+        if (this._lastPayloads.has(key)) {
+            callback(this._lastPayloads.get(key));
+        }
+
         if (this._subscribers.has(key)) {
             const existingCallbacks = this._subscribers.get(key);
 
@@ -119,6 +127,12 @@ export class WebSocketService {
             localStorage.setItem('sessionId', response.Data);
         } else {
             console.log('Received', response.Key, response.Data);
+            this._lastPayloads.set(response.Key, response.Data);
+
+            if (response.RecordedAt) {
+                DataFreshness.record(response.Key, new Date(response.RecordedAt));
+            }
+
             for (const callback of this._subscribers.get(response.Key) ?? []) {
                 callback(response.Data);
             }

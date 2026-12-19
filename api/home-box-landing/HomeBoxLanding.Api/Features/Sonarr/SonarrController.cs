@@ -1,5 +1,7 @@
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Features.Links;
 using HomeBoxLanding.Api.Features.Sonarr.Types;
+using HomeBoxLanding.Api.Features.WebSockets.Types;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HomeBoxLanding.Api.Features.Sonarr;
@@ -18,6 +20,8 @@ public class SonarrController : ControllerBase
     [HttpGet("activity")]
     public SonarrActivityResponse GetActivity()
     {
-        return _service.GetActivity();
+        var snapshot = _service.GetLatestActivity();
+        SnapshotHeaders.Apply(Response, WebSocketKey.SonarrActivity, snapshot.RecordedAt);
+        return snapshot.Value;
     }
 }

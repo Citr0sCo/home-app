@@ -8,7 +8,7 @@ import { ILink } from './types/link.type';
 describe('link service mappers', () => {
     const apiLink = {
         Identifier: 'link-id',
-        containerName: 'container',
+        ContainerName: 'container',
         Name: 'Dashboard',
         Url: 'https://example.com',
         Host: 'example.com',
@@ -47,6 +47,13 @@ describe('link service mappers', () => {
         const mapped = LinkMapper.mapSingle(apiLink);
 
         expect(LinkMapper.mapToApiSingle({ ...mapped, isSecure: undefined }).IsSecure).toBe(true);
+    });
+
+    it('treats a link saved without a url as insecure instead of throwing', () => {
+        const mapped = LinkMapper.mapSingle({ ...apiLink, Url: null, IsSecure: undefined });
+
+        expect(LinkMapper.mapToApiSingle(mapped).IsSecure).toBe(false);
+        expect(LinkMapper.mapToApiSingle(mapped).Url).toBeNull();
     });
 
     it('maps folders and columns, including nested links', () => {

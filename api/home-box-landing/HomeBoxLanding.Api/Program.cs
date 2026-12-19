@@ -1,5 +1,6 @@
 using HomeBoxLanding.Api.Core.Events;
 using HomeBoxLanding.Api.Core.Json;
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Core.Shell;
 using HomeBoxLanding.Api.Data;
 using HomeBoxLanding.Api.Features.FuelPricePoller;
@@ -12,6 +13,7 @@ using HomeBoxLanding.Api.Features.QBitTorrent;
 using HomeBoxLanding.Api.Features.Radarr;
 using HomeBoxLanding.Api.Features.Readarr;
 using HomeBoxLanding.Api.Features.Sonarr;
+using HomeBoxLanding.Api.Features.ContainerUsage;
 using HomeBoxLanding.Api.Features.Soulseek;
 using HomeBoxLanding.Api.Features.Stats;
 using HomeBoxLanding.Api.Features.Settings;
@@ -70,6 +72,7 @@ EventBus.Register(new SonarrService(new LinksService(new LinksRepository())));
 EventBus.Register(new LidarrService(new LinksService(new LinksRepository())));
 EventBus.Register(new ReadarrService(new LinksService(new LinksRepository())));
 EventBus.Register(new StatsService(ShellService.Instance(), StatsServiceCache.Instance()));
+EventBus.Register(new ContainerUsageService());
 EventBus.Register(FuelPricePoller.Instance());
 Console.WriteLine("Done");
 
@@ -95,6 +98,7 @@ app.UseCors(setup => setup
     .SetIsOriginAllowed(_ => true)
     .AllowCredentials()
     .AllowAnyMethod()
-    .AllowAnyHeader());
+    .AllowAnyHeader()
+    .WithExposedHeaders(SnapshotHeaders.Key, SnapshotHeaders.RecordedAt));
 
 app.Run();

@@ -15,5 +15,7 @@ public enum WebSocketKey
     LidarrActivity,
     ReadarrActivity,
     UptimeKumaActivity,
-    SoulseekStats
+    SoulseekStats,
+    HealthCheckResults,
+    ContainerUsage
 }

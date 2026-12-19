@@ -86,6 +86,25 @@ namespace HomeBoxLanding.Api.Migrations
                     b.ToTable("Folders");
                 });
 
+            modelBuilder.Entity("HomeBoxLanding.Api.Features.FuelPricePoller.Types.FuelFinderSyncStateRecord", b =>
+                {
+                    b.Property<int>("Identifier")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastAttemptAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastFullRefreshAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastPriceUpdateAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Identifier");
+
+                    b.ToTable("FuelFinderSyncState");
+                });
+
             modelBuilder.Entity("HomeBoxLanding.Api.Features.FuelPricePoller.Types.FuelPriceRecord", b =>
                 {
                     b.Property<Guid>("Identifier")
@@ -113,6 +132,9 @@ namespace HomeBoxLanding.Api.Migrations
                     b.Property<string>("Name")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("NodeId")
+                        .HasColumnType("TEXT");
+
                     b.Property<double?>("Petrol_E10_Price")
                         .HasColumnType("REAL");
 
@@ -129,6 +151,9 @@ namespace HomeBoxLanding.Api.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Identifier");
+
+                    b.HasIndex("NodeId")
+                        .IsUnique();
 
                     b.ToTable("FuelPrices");
                 });
@@ -170,6 +195,9 @@ namespace HomeBoxLanding.Api.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("ColumnIdentifier")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContainerName")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("FolderIdentifier")
@@ -252,43 +280,6 @@ namespace HomeBoxLanding.Api.Migrations
                     b.HasKey("Key");
 
                     b.ToTable("Settings");
-                });
-
-            modelBuilder.Entity("HomeBoxLanding.Api.Features.Stats.Types.ServerStatsHistoryRecord", b =>
-                {
-                    b.Property<Guid>("Identifier")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<double>("CpuPercentage")
-                        .HasColumnType("REAL");
-
-                    b.Property<double>("DiskPercentage")
-                        .HasColumnType("REAL");
-
-                    b.Property<double>("DiskTotal")
-                        .HasColumnType("REAL");
-
-                    b.Property<double>("DiskUsed")
-                        .HasColumnType("REAL");
-
-                    b.Property<double>("MemoryPercentage")
-                        .HasColumnType("REAL");
-
-                    b.Property<double>("MemoryTotal")
-                        .HasColumnType("REAL");
-
-                    b.Property<double>("MemoryUsed")
-                        .HasColumnType("REAL");
-
-                    b.Property<DateTime>("RecordedAt")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Identifier");
-
-                    b.HasIndex("RecordedAt");
-
-                    b.ToTable("ServerStatsHistory");
                 });
 
             modelBuilder.Entity("HomeBoxLanding.Api.Features.Folders.Types.FolderRecord", b =>

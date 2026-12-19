@@ -31,7 +31,7 @@ export function findLinkSearchResults(columns: Array<IColumn>, query: string): A
     return links
         .map((result) => ({ result, score: scoreResult(result, normalizedQuery) }))
         .filter(({ score }) => score > 0)
-        .sort((a, b) => b.score - a.score || a.result.link!.name.localeCompare(b.result.link!.name))
+        .sort((a, b) => b.score - a.score || normalize(a.result.link?.name).localeCompare(normalize(b.result.link?.name)))
         .map(({ result }) => result);
 }
 
@@ -43,9 +43,11 @@ function createResult(link: ILink, columnName: string, folderName: string | null
     return { link, columnName, folderName, isGoogleSearch: false };
 }
 
+// A link's name and url are both nullable on the API, so a link saved without
+// one must score instead of throwing and taking the whole result list with it.
 function scoreResult(result: ILinkSearchResult, query: string): number {
-    const name = normalize(result.link!.name);
-    const url = normalize(result.link!.url);
+    const name = normalize(result.link?.name);
+    const url = normalize(result.link?.url);
 
     if (name === query) {
         return 1000;
@@ -60,13 +62,17 @@ function scoreResult(result: ILinkSearchResult, query: string): number {
         return 400 - Math.min(url.length - query.length, 300);
     }
 
+    if (!name) {
+        return 0;
+    }
+
     const distance = levenshteinDistance(name, query);
     const threshold = Math.max(2, Math.floor(name.length / 3));
     return distance <= threshold ? 200 - distance : 0;
 }
 
-function normalize(value: string): string {
-    return value.trim().toLocaleLowerCase();
+function normalize(value: string | null | undefined): string {
+    return (value ?? '').trim().toLocaleLowerCase();
 }
 
 function levenshteinDistance(left: string, right: string): number {

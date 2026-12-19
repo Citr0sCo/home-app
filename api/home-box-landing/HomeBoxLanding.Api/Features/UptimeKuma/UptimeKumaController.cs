@@ -1,5 +1,7 @@
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Features.Links;
 using HomeBoxLanding.Api.Features.UptimeKuma.Types;
+using HomeBoxLanding.Api.Features.WebSockets.Types;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HomeBoxLanding.Api.Features.UptimeKuma;
@@ -16,8 +18,10 @@ public class UptimeKumaController : ControllerBase
     }
 
     [HttpGet("activity")]
-    public async Task<UptimeKumaActivityResponse> GetActivity([FromQuery] Guid identifier)
+    public UptimeKumaActivityResponse GetActivity([FromQuery] Guid identifier)
     {
-        return await _service.GetActivity(identifier);
+        var snapshot = _service.GetLatestActivity(identifier);
+        SnapshotHeaders.Apply(Response, WebSocketKey.UptimeKumaActivity, snapshot.RecordedAt);
+        return snapshot.Value;
     }
 }

@@ -23,10 +23,10 @@
       </div>
     </div>
     <div class="o-grid o-grid--static">
-      @for (key of Object.keys(groupedHealth); track key) {
+      @for (key of Object.keys(groupedHealth()); track key) {
         <div class="o-grid__col o-grid__col--fixed">
           @if (getNumberOfType(key) > 0) {
-            <div class="c-badge-wrapper u-mt-1" [title]="getTitle(groupedHealth[key])">
+            <div class="c-badge-wrapper u-mt-1" [title]="getTitle(groupedHealth()[key])">
               <div class="c-badge" [ngClass]="{'c-badge--danger': key === 'error', 'c-badge--warning': key === 'warning'}">{{ getNumberOfType(key) }} {{ key }}{{ getNumberOfType(key) === 1 ? '' : 's' }}</div>
             </div>
           }

@@ -8,7 +8,7 @@ public interface IHealthCheckHistoryRepository
 {
     Task SaveAsync(HealthCheckHistoryRecord record, CancellationToken cancellationToken = default);
     Task<HealthCheckHistoryRecord?> GetLatestAsync(Guid linkIdentifier, CancellationToken cancellationToken = default);
-    Task<List<HealthCheckHistoryRecord>> GetSinceAsync(DateTime since, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<HealthCheckHistoryRecord>> GetLatestForAllAsync(CancellationToken cancellationToken = default);
     Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken cancellationToken = default);
 }
 
@@ -34,17 +34,30 @@ public class HealthCheckHistoryRepository : IHealthCheckHistoryRepository
             .ConfigureAwait(false);
     }
 
-    public async Task<List<HealthCheckHistoryRecord>> GetSinceAsync(
-        DateTime since,
+    public async Task<IReadOnlyList<HealthCheckHistoryRecord>> GetLatestForAllAsync(
         CancellationToken cancellationToken = default)
     {
         await using var context = new DatabaseContext();
-        return await context.HealthCheckHistory
+
+        var latestPerLink = context.HealthCheckHistory
+            .GroupBy(record => record.LinkIdentifier)
+            .Select(group => new
+            {
+                LinkIdentifier = group.Key,
+                RecordedAt = group.Max(record => record.RecordedAt)
+            });
+
+        var records = await context.HealthCheckHistory
             .AsNoTracking()
-            .Where(record => record.RecordedAt >= since)
-            .OrderBy(record => record.RecordedAt)
+            .Join(
+                latestPerLink,
+                record => new { record.LinkIdentifier, record.RecordedAt },
+                latest => new { latest.LinkIdentifier, latest.RecordedAt },
+                (record, _) => record)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        return HealthCheckResults.LatestPerLink(records);
     }
 
     public async Task<int> DeleteOlderThanAsync(

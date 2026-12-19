@@ -2,7 +2,7 @@ using HomeBoxLanding.Api.Features.Settings;
 using System.Net.Http.Headers;
 using System.Text;
 using Fennel.CSharp;
-using HomeBoxLanding.Api.Core.Events.Types;
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Features.Links;
 using HomeBoxLanding.Api.Features.UptimeKuma.Types;
 using HomeBoxLanding.Api.Features.WebSockets.Types;
@@ -10,12 +10,11 @@ using Newtonsoft.Json;
 
 namespace HomeBoxLanding.Api.Features.UptimeKuma;
 
-public class UptimeKumaService : ISubscriber
+public class UptimeKumaService : DemandAwarePoller
 {
     private readonly LinksService _linksService;
-    private bool _isStarted = false;
 
-    public UptimeKumaService(LinksService linksService)
+    public UptimeKumaService(LinksService linksService, IPollingDemand? demand = null) : base(demand)
     {
         _linksService = linksService;
     }
@@ -93,55 +92,52 @@ public class UptimeKumaService : ISubscriber
         }
     }
 
-    public void OnStarted()
-    {
-        _isStarted = true;
+    protected override string PollerName => "Uptime Kuma";
 
-        Task.Run(async () =>
+    public static string SnapshotKey(Guid identifier) => $"{WebSocketKey.UptimeKumaActivity}:{identifier}";
+
+    public Snapshot<UptimeKumaActivityResponse> GetLatestActivity(Guid identifier)
+    {
+        Demand.RecordRequest();
+        return SnapshotStore.Shared.GetOrFetch(
+            SnapshotKey(identifier),
+            () => GetActivity(identifier).GetAwaiter().GetResult());
+    }
+
+    protected override void Poll()
+    {
+        var linkService = new LinksService(new LinksRepository());
+        var uptimeKumaLinks = linkService.GetAllLinks().Links.Where(x => x.Name.ToUpper().Contains("UPTIME KUMA"));
+
+        var activities = new Dictionary<Guid, UptimeKumaActivityResponse>();
+
+        foreach (var link in uptimeKumaLinks)
         {
-            while (_isStarted)
+            activities.Add(link.Identifier!.Value, GetActivity(link.Identifier!.Value).GetAwaiter().GetResult());
+        }
+
+        var recordedAt = DateTime.UtcNow;
+
+        foreach (var (identifier, value) in activities)
+            SnapshotStore.Shared.Set(SnapshotKey(identifier), value, recordedAt);
+
+        WebSockets.WebSocketManager.Instance().SendToAllClients(WebSocketKey.UptimeKumaActivity, new
+        {
+            Response = new
             {
-                var linkService = new LinksService(new LinksRepository());
-                var uptimeKumaLinks = linkService.GetAllLinks().Links.Where(x => x.Name.ToUpper().Contains("UPTIME KUMA"));
-
-                var activities = new Dictionary<Guid, UptimeKumaActivityResponse>();
-
-                foreach (var link in uptimeKumaLinks)
+                Data = new
                 {
-                    activities.Add(link.Identifier!.Value, await GetActivity(link.Identifier!.Value));
-                }
-
-                WebSockets.WebSocketManager.Instance().SendToAllClients(WebSocketKey.UptimeKumaActivity, new
-                {
-                    Response = new
+                    Activities = activities.Select(x => new
                     {
-                        Data = new
+                        Metrics = x.Value.Metrics.Select(y => new
                         {
-                            Activities = activities.Select(x => new
-                            {
-                                Metrics = x.Value.Metrics.Select(y => new
-                                {
-                                    Name = y.Name,
-                                    IsUp = y.IsUp,
-                                    IsPending = y.IsPending
-                                }).ToList()
-                            }).ToList()
-                        }
-                    }
-                });
-
-                Thread.Sleep(5000);
+                            Name = y.Name,
+                            IsUp = y.IsUp,
+                            IsPending = y.IsPending
+                        }).ToList()
+                    }).ToList()
+                }
             }
-        }, CancellationToken.None);
-    }
-
-    public void OnStopping()
-    {
-        _isStarted = false;
-    }
-
-    public void OnStopped()
-    {
-        // Do nothing
+        }, recordedAt);
     }
 }

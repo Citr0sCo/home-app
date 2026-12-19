@@ -24,7 +24,9 @@ export class HeaderComponent implements OnInit, OnDestroy {
     @ViewChildren('searchResult')
     public searchResultElements!: QueryList<ElementRef<HTMLButtonElement>>;
 
-    public currentTime: Date = new Date();
+    // A signal, because Angular 22 components are OnPush by default and would
+    // not repaint for a field changed from a timer.
+    public currentTime: WritableSignal<Date> = signal<Date>(new Date());
     public webQuery: string = '';
     public isConnected: WritableSignal<boolean> = signal<boolean>(false);
     public isSearchOpen: WritableSignal<boolean> = signal<boolean>(false);
@@ -73,9 +75,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
                 })
         );
 
-        setInterval(() => {
-            this.currentTime = new Date();
-        }, 1000);
+        const clock = setInterval(() => this.currentTime.set(new Date()), 1000);
+        this._subscriptions.add(() => clearInterval(clock));
 
         this._webSocketService.send(WebSocketKey.Handshake, { Test: 'Hello World!' });
     }
@@ -84,13 +85,13 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
         let greeting = 'Welcome';
 
-        if (this.currentTime.getHours() < 12) {
+        if (this.currentTime().getHours() < 12) {
             greeting = 'Good Morning';
         }
-        if (this.currentTime.getHours() > 12) {
+        if (this.currentTime().getHours() > 12) {
             greeting = 'Good Afternoon';
         }
-        if (this.currentTime.getHours() > 18) {
+        if (this.currentTime().getHours() > 18) {
             greeting = 'Good Evening';
         }
 
@@ -119,7 +120,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
     }
 
     public updateSearchResults(): void {
-        this.searchResults.set(findLinkSearchResults(this._columns, this.webQuery));
+        this.searchResults.set(findLinkSearchResults(this.searchableColumns(), this.webQuery));
         this.selectedResultIndex.set(-1);
     }
 
@@ -198,8 +199,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
         }
 
         const image = event.target as HTMLImageElement;
-        if (result.link.iconUrl.indexOf('https://cdn.jsdelivr.net/') === -1) {
-            result.link.iconUrl = `https://cdn.jsdelivr.net/gh/selfhst/icons/png/${result.link.name.replace(/\s+/g, '-').toLowerCase()}.png`;
+        if ((result.link.iconUrl ?? '').indexOf('https://cdn.jsdelivr.net/') === -1) {
+            result.link.iconUrl = `https://cdn.jsdelivr.net/gh/selfhst/icons/png/${(result.link.name ?? '').replace(/\s+/g, '-').toLowerCase()}.png`;
             image.src = result.link.iconUrl;
             return;
         }
@@ -256,6 +257,16 @@ export class HeaderComponent implements OnInit, OnDestroy {
         viewport.removeEventListener('resize', this.syncSearchViewport);
         viewport.removeEventListener('scroll', this.syncSearchViewport);
         this._isTrackingSearchViewport = false;
+    }
+
+    /**
+     * The dashboard's live columns while it is on screen, so links added since
+     * this header was created are searchable; the cached snapshot read at
+     * startup otherwise, for the pages that show no dashboard.
+     */
+    private searchableColumns(): Array<IColumn> {
+        const trackedColumns = this._linkService.trackedColumns();
+        return trackedColumns.length > 0 ? trackedColumns : this._columns;
     }
 
     private openSelectedResult(): void {

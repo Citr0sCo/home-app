@@ -1,6 +1,7 @@
-using HomeBoxLanding.Api.Core.Events.Types;
+using HomeBoxLanding.Api.Core.Polling;
 using HomeBoxLanding.Api.Core.Shell;
 using HomeBoxLanding.Api.Core.Types;
+using HomeBoxLanding.Api.Features.ContainerUsage;
 using HomeBoxLanding.Api.Features.Stats.Types;
 using HomeBoxLanding.Api.Features.WebSockets.Types;
 using Newtonsoft.Json;
@@ -8,168 +9,46 @@ using WebSocketManager = HomeBoxLanding.Api.Features.WebSockets.WebSocketManager
 
 namespace HomeBoxLanding.Api.Features.Stats;
 
-public class StatsService : ISubscriber
+public class StatsService : DemandAwarePoller
 {
     private readonly IStatsServiceCache _cacheService;
     private readonly IShellService _shellService;
-    private readonly IServerStatsHistoryRepository _historyRepository;
     private readonly int _cpuCount;
-    private CancellationTokenSource? _lifetimeCancellation;
-    private Task? _statsTask;
+    private readonly Func<string?> _hostsSetting;
 
     public StatsService(
         IShellService shellService,
         IStatsServiceCache cacheService,
-        IServerStatsHistoryRepository? historyRepository = null,
-        int? cpuCount = null)
+        int? cpuCount = null,
+        IPollingDemand? demand = null,
+        Func<string?>? hostsSetting = null) : base(demand)
     {
+        _hostsSetting = hostsSetting ?? DockerHosts.ReadSetting;
         _shellService = shellService;
         _cacheService = cacheService;
-        _historyRepository = historyRepository ?? new ServerStatsHistoryRepository();
         _cpuCount = cpuCount ?? Math.Max(Environment.ProcessorCount, 1);
     }
 
-    public void OnStarted()
+    protected override string PollerName => "Server stats";
+
+    protected override void Poll()
     {
-        if (_statsTask is { IsCompleted: false })
+        // Once docker hosts are set up, the proxy on home-app's own host feeds
+        // the top bar and the flaky host pipe is not used.
+        if (ContainerUsageService.SuppliesServerStats(_hostsSetting()))
             return;
 
-        var cancellation = new CancellationTokenSource();
-        _lifetimeCancellation = cancellation;
-        _statsTask = Task.Run(() => RunStatsLoopAsync(cancellation.Token));
-    }
-
-    public void OnStopping()
-    {
-        _lifetimeCancellation?.Cancel();
-    }
-
-    public void OnStopped()
-    {
-        _lifetimeCancellation?.Dispose();
-        _lifetimeCancellation = null;
-    }
-
-    private async Task RunStatsLoopAsync(CancellationToken cancellationToken)
-    {
-        var nextCleanup = DateTime.UtcNow;
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
-
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            var now = DateTime.UtcNow;
-
-            if (now >= nextCleanup)
-            {
-                try
-                {
-                    await _historyRepository.DeleteOlderThanAsync(
-                        now.AddDays(-7),
-                        cancellationToken).ConfigureAwait(false);
-                    nextCleanup = now.AddHours(1);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    return;
-                }
-                catch (Exception exception)
-                {
-                    Console.WriteLine($"Failed to clean up server stats history: {exception.Message}");
-                    nextCleanup = now.AddMinutes(5);
-                }
-            }
-
-            var stats = GetServerStats(true);
-
-            if (!stats.HasError && stats.Stats.Count > 0)
-            {
-                try
-                {
-                    await _historyRepository.SaveAsync(
-                        ServerStatsHistoryMapper.Map(stats, now),
-                        cancellationToken).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    return;
-                }
-                catch (Exception exception)
-                {
-                    Console.WriteLine($"Failed to persist server stats: {exception.Message}");
-                }
-            }
-
-            try
-            {
-                WebSocketManager.Instance().SendToAllClients(WebSocketKey.ServerStats, stats);
-            }
-            catch (Exception exception)
-            {
-                Console.WriteLine($"Failed to broadcast server stats: {exception.Message}");
-            }
-
-            try
-            {
-                if (!await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
-                    return;
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                return;
-            }
-        }
-    }
-
-    public async Task<ServerStatsHistoryResponse> GetServerStatsHistoryAsync(
-        int hours = 24,
-        CancellationToken cancellationToken = default)
-    {
-        var rangeHours = Math.Clamp(hours, 1, 24 * 7);
-        var to = DateTime.UtcNow;
-        var from = to.AddHours(-rangeHours);
-
-        try
-        {
-            var records = await _historyRepository
-                .GetSinceAsync(from, cancellationToken)
-                .ConfigureAwait(false);
-            var samples = records.Select(ToHistoryPoint).ToList();
-
-            if (samples.Count == 0)
-            {
-                var currentStats = GetServerStats();
-                if (!currentStats.HasError && currentStats.Stats.Count > 0)
-                    samples.Add(ToHistoryPoint(ServerStatsHistoryMapper.Map(currentStats, to)));
-            }
-
-            return new ServerStatsHistoryResponse
-            {
-                From = from,
-                To = to,
-                Samples = samples
-            };
-        }
-        catch (Exception exception)
-        {
-            return new ServerStatsHistoryResponse
-            {
-                From = from,
-                To = to,
-                HasError = true,
-                Error = new Error
-                {
-                    Code = ErrorCode.FailedToGetStats,
-                    UserMessage = "Failed to load server statistics history.",
-                    TechnicalMessage = exception.Message
-                }
-            };
-        }
+        var stats = GetServerStats(true);
+        WebSocketManager.Instance().SendToAllClients(WebSocketKey.ServerStats, stats);
     }
 
     public StatsResponse GetServerStats(bool forceCheck = false)
     {
         if (_cacheService.GetStats() != null && !forceCheck)
             return _cacheService.GetStats() ?? new StatsResponse();
+
+        if (!forceCheck && ContainerUsageService.SuppliesServerStats(_hostsSetting()))
+            return new StatsResponse();
 
         var response = new StatsResponse();
 
@@ -249,21 +128,6 @@ public class StatsService : ISubscriber
         _cacheService.SetStats(response);
 
         return response;
-    }
-
-    private static ServerStatsHistoryPoint ToHistoryPoint(ServerStatsHistoryRecord record)
-    {
-        return new ServerStatsHistoryPoint
-        {
-            RecordedAt = record.RecordedAt,
-            CpuPercentage = Math.Clamp(record.CpuPercentage, 0, 100),
-            MemoryPercentage = record.MemoryPercentage,
-            MemoryUsed = record.MemoryUsed,
-            MemoryTotal = record.MemoryTotal,
-            DiskPercentage = record.DiskPercentage,
-            DiskUsed = record.DiskUsed,
-            DiskTotal = record.DiskTotal
-        };
     }
 
     private static double ParseSize(string toRemove)

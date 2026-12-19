@@ -1,6 +1,7 @@
-import { Component, Input, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
+import { Component, computed, Input, OnDestroy, OnInit, Signal, signal, WritableSignal } from '@angular/core';
 import { finalize, Subject, takeUntil } from 'rxjs';
 import { ILink } from '../../../../services/link-service/types/link.type';
+import { groupByType } from '../../../../core/group-by-type';
 import { SonarrService } from '../../../../services/sonarr-service/sonarr.service';
 import { ISonarrActivity, ISonarrHealth } from '../../../../services/sonarr-service/types/sonarr-activity.type';
 
@@ -17,7 +18,7 @@ export class SonarrDetailsComponent implements OnInit, OnDestroy {
 
     public activity: WritableSignal<ISonarrActivity | null> = signal<ISonarrActivity | null>(null);
     public readonly Object = Object;
-    public groupedHealth: any | null = null;
+    public readonly groupedHealth: Signal<Record<string, Array<ISonarrHealth>>> = computed(() => groupByType(this.activity()?.health));
     public isLoading: WritableSignal<boolean> = signal<boolean>(true);
 
     private readonly _destroy: Subject<void> = new Subject();
@@ -36,8 +37,6 @@ export class SonarrDetailsComponent implements OnInit, OnDestroy {
             .subscribe({
                 next: (activity: ISonarrActivity) => {
                     this.activity.set(activity);
-                    // @ts-ignore
-                    this.groupedHealth = Object.groupBy(this.activity()!.health, (x: any) => x.type);
                     this.isLoading.set(false);
                 },
                 error: () => this.isLoading.set(false)
@@ -48,8 +47,6 @@ export class SonarrDetailsComponent implements OnInit, OnDestroy {
             .pipe(takeUntil(this._destroy))
             .subscribe((activity: ISonarrActivity) => {
                 this.activity.set(activity);
-                // @ts-ignore
-                this.groupedHealth = Object.groupBy(this.activity()!.health, (x: any) => x.type);
                 this.isLoading.set(false);
             });
 

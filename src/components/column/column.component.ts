@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, signal, WritableSignal } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, signal, Signal, WritableSignal } from '@angular/core';
 import { IColumn } from '../../services/link-service/types/column.type';
 import { IStatModel } from '../../services/stats-service/types/stat-model.type';
 import { Subject, takeUntil } from 'rxjs';
@@ -28,7 +28,7 @@ export class ColumnComponent implements OnInit, OnDestroy {
     public isEditModeEnabled: WritableSignal<boolean> = signal<boolean>(false);
 
     @Input()
-    public allStats: WritableSignal<Array<IStatModel>> = signal<Array<IStatModel>>(new Array<IStatModel>());
+    public allStats: Signal<Array<IStatModel>> = signal<Array<IStatModel>>(new Array<IStatModel>());
 
     @Input()
     public showWidgets: WritableSignal<boolean> = signal<boolean>(false);

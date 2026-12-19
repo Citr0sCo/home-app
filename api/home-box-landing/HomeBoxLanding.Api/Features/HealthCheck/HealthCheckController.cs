@@ -8,13 +8,27 @@ namespace HomeBoxLanding.Api.Features.HealthCheck;
 public class HealthCheckController : ControllerBase
 {
     private readonly HealthCheckService _service;
-    private readonly HealthCheckHistoryService _historyService;
+
+    private readonly IHealthCheckHistoryRepository _historyRepository;
 
     public HealthCheckController(IHttpClientFactory httpClientFactory)
     {
-        var historyRepository = new HealthCheckHistoryRepository();
-        _service = new HealthCheckService(httpClientFactory, historyRepository);
-        _historyService = new HealthCheckHistoryService(historyRepository);
+        _historyRepository = new HealthCheckHistoryRepository();
+        _service = new HealthCheckService(httpClientFactory, _historyRepository);
+    }
+
+    /// <summary>
+    /// The latest recorded result for every link in one response, so the page
+    /// does not need a request per link. Never runs a live check.
+    /// </summary>
+    [HttpGet("latest")]
+    public async Task<LatestHealthChecksResponse> GetLatest()
+    {
+        var records = await _historyRepository
+            .GetLatestForAllAsync(HttpContext.RequestAborted)
+            .ConfigureAwait(false);
+
+        return HealthCheckResults.ToResponse(records);
     }
 
     [HttpGet]
@@ -26,13 +40,5 @@ public class HealthCheckController : ControllerBase
         return await _service
             .GetHealthCheckAsync(url, isSecure, linkReference, HttpContext.RequestAborted)
             .ConfigureAwait(false);
-    }
-
-    [HttpGet("history")]
-    public async Task<HealthCheckHistoryResponse> GetHistory(
-        [FromQuery] int days = 7,
-        CancellationToken cancellationToken = default)
-    {
-        return await _historyService.GetHistoryAsync(days, cancellationToken).ConfigureAwait(false);
     }
 }

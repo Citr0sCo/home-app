@@ -45,7 +45,7 @@ export class AddLinkComponent {
 
         this._linkService.addLink({
             identifier: null,
-            containerName: this.form.get('containerName')?.value,
+            containerName: null,
             name: this.form.get('name')?.value,
             url: this.form.get('url')?.value,
             host: this.form.get('host')?.value,

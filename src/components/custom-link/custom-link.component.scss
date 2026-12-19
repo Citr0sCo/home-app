@@ -94,12 +94,29 @@
         line-height: normal;
     }
 
-    &__last-clicked {
-        display: block;
+    &__meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
         margin-top: 2px;
+    }
+
+    &__usage, &__last-clicked {
         color: rgba(255, 255, 255, .35);
         font-size: .6rem;
         line-height: 1;
+    }
+
+    &__usage {
+        white-space: nowrap;
+
+        &--high {
+            color: $warning-color;
+        }
+    }
+
+    &__last-clicked {
+        display: block;
 
         &--loading {
             width: 4rem;
