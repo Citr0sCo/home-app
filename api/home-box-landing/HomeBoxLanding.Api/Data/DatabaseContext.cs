@@ -1,4 +1,3 @@
-using HomeBoxLanding.Api.Features.Builds.Types;
 using HomeBoxLanding.Api.Features.Columns.Types;
 using HomeBoxLanding.Api.Features.Folders.Types;
 using HomeBoxLanding.Api.Features.FuelPricePoller.Types;
@@ -26,7 +25,6 @@ public class DatabaseContext : DbContext
     public DbSet<LinkLastAccessRecord> LinkLastAccesses { get; set; }
     public DbSet<FuelPriceRecord> FuelPrices { get; set; }
     public DbSet<FuelFinderSyncStateRecord> FuelFinderSyncState { get; set; }
-    public DbSet<DockerBuildRecord> DockerBuilds { get; set; }
     public DbSet<NotepadRecord> Notepads { get; set; }
     public DbSet<HealthCheckHistoryRecord> HealthCheckHistory { get; set; }
     public DbSet<SettingRecord> Settings { get; set; }

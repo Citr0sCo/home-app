@@ -1,6 +1,3 @@
-import { BuildMapper } from './build-service/build.mapper';
-import { BuildConclusion } from './build-service/types/build-conclusion.enum';
-import { BuildStatus } from './build-service/types/build-status.enum';
 import { ConfigsMapper } from './configs-service/configs.mapper';
 import { FuelPriceMapper } from './fuel-price-service/fuel-price.mapper';
 import { LidarrMapper } from './lidarr-service/lidarr.mapper';
@@ -23,36 +20,6 @@ import { UptimeKumaMapper } from './uptime-kuma-service/uptime-kuma.mapper';
 import { WeatherMapper } from './weather-service/weather.mapper';
 
 describe('service mappers', () => {
-    it('maps builds and preserves optional completion dates', () => {
-        const result = BuildMapper.map({ Builds: [{
-            Identifier: 'build-1',
-            Status: BuildStatus.Completed,
-            Conclusion: BuildConclusion.Success,
-            StartedAt: '2026-08-01T10:00:00.000Z',
-            FinishedAt: '2026-08-01T10:05:00.000Z',
-            GithubBuildReference: 'run/1'
-        }, {
-            Identifier: 'build-2',
-            Status: BuildStatus.InProgress,
-            Conclusion: BuildConclusion.Unknown,
-            StartedAt: '2026-08-01T11:00:00.000Z',
-            FinishedAt: null,
-            GithubBuildReference: 'run/2'
-        }] });
-
-        expect(result).toEqual([
-            expect.objectContaining({
-                identifier: 'build-1',
-                startedAt: new Date('2026-08-01T10:00:00.000Z'),
-                finishedAt: new Date('2026-08-01T10:05:00.000Z')
-            }),
-            expect.objectContaining({
-                identifier: 'build-2',
-                finishedAt: null
-            })
-        ]);
-    });
-
     it('maps configuration keys to their frontend names', () => {
         expect(ConfigsMapper.map({ WeatherApiKey: 'weather-key', MapsApiKey: 'maps-key' })).toEqual({
             weatherApiKey: 'weather-key',

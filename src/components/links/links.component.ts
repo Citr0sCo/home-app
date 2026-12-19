@@ -3,7 +3,6 @@ import { BehaviorSubject, Subject, switchMap, takeUntil } from 'rxjs';
 import { LinkService } from '../../services/link-service/link.service';
 import { IStatResponse } from '../../services/stats-service/types/stat.response';
 import { StatService } from '../../services/stats-service/stat.service';
-import { IBuild } from '../../services/build-service/types/build.type';
 import { WebSocketService } from '../../services/websocket-service/web-socket.service';
 import { WebSocketKey } from '../../services/websocket-service/types/web-socket.key';
 import { IStatModel } from '../../services/stats-service/types/stat-model.type';
@@ -24,7 +23,6 @@ export class LinksComponent implements OnInit, OnDestroy {
 
     public columns: WritableSignal<Array<IColumn>> = signal<Array<IColumn>>([]);
 
-    public builds: Array<IBuild> = [];
     public isEditModeEnabled: WritableSignal<boolean> = signal<boolean>(false);
     public allStats: WritableSignal<Array<IStatModel>> = signal<Array<IStatModel>>(new Array<IStatModel>());
     /**

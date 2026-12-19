@@ -162,7 +162,6 @@ public class ContainerUsageServiceTests
 
         Assert.That(usage.Response.IsConfigured, Is.False);
         Assert.That(usage.Response.Containers, Is.Empty);
-        Assert.That(ContainerUsageService.SuppliesServerStats(null), Is.False);
     }
 
     private static FakeContainer Container(string id, string name, string? service, string? stack, ulong cpu, ulong system, double memory)

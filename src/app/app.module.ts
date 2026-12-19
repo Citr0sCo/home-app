@@ -18,8 +18,6 @@ import { ContainerUsageService } from '../services/container-usage-service/conta
 import { ContainerUsageRepository } from '../services/container-usage-service/container-usage.repository';
 import { PlexService } from '../services/plex-service/plex.service';
 import { PlexRepository } from '../services/plex-service/plex.repository';
-import { BuildService } from '../services/build-service/build.service';
-import { BuildRepository } from '../services/build-service/build.repository';
 import { WeatherComponent } from '../components/weather/weather.component';
 import { AddLinkComponent } from '../components/add-link/add-link.component';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -37,7 +35,6 @@ import { CustomMapComponent } from '../components/custom-map/custom-map.componen
 import { FuelPricesPageComponent } from '../pages/fuel-prices-page/fuel-prices-page.component';
 import { HeaderComponent } from '../components/header/header.component';
 import { MenuComponent } from '../components/menu/menu.component';
-import { UpdateDockerAppsPageComponent } from '../pages/update-docker-apps-page/update-docker-apps-page.component';
 import { LinksComponent } from '../components/links/links.component';
 import { DeployInfoComponent } from '../components/deploy-info/deploy-info.component';
 import { TopInfoComponent } from '../components/top-info/top-info.component';
@@ -104,7 +101,6 @@ import { SoulseekRepository } from '../services/soulseek-service/soulseek.reposi
         CustomMapComponent,
         HeaderComponent,
         MenuComponent,
-        UpdateDockerAppsPageComponent,
         LinksComponent,
         DeployInfoComponent,
         TopInfoComponent,
@@ -152,8 +148,6 @@ import { SoulseekRepository } from '../services/soulseek-service/soulseek.reposi
         ContainerUsageRepository,
         PlexService,
         PlexRepository,
-        BuildService,
-        BuildRepository,
         FuelPriceService,
         FuelPriceRepository,
         PiHoleService,

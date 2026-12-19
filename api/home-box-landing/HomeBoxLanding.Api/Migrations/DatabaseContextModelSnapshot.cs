@@ -17,26 +17,6 @@ namespace HomeBoxLanding.Api.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.11");
 
-            modelBuilder.Entity("HomeBoxLanding.Api.Features.Builds.Types.DockerBuildRecord", b =>
-                {
-                    b.Property<Guid>("Identifier")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime?>("FinishedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Log")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("StartedAt")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Identifier");
-
-                    b.ToTable("DockerBuilds");
-                });
-
             modelBuilder.Entity("HomeBoxLanding.Api.Features.Columns.Types.ColumnRecord", b =>
                 {
                     b.Property<Guid>("Identifier")
