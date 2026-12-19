@@ -207,6 +207,9 @@ export class CustomLinkComponent implements OnInit, OnDestroy {
         if (name.includes('QBITTORRENT')) {
             return WebSocketKey.QBitTorrentStats;
         }
+        if (name.includes('SOULSEEK') || name.includes('SLSKD')) {
+            return WebSocketKey.SoulseekStats;
+        }
         if (name.includes('TAUTULLI')) {
             return WebSocketKey.TautulliStats;
         }
