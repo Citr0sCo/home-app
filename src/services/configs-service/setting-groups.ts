@@ -28,6 +28,7 @@ const SETTING_GROUPS: Array<ISettingGroupDefinition> = [
     { id: 'pihole', name: 'Pi-hole', icon: 'fas fa-shield-alt', keys: ['piHoleApiKey'] },
     { id: 'uptime-kuma', name: 'Uptime Kuma', icon: 'fas fa-heartbeat', keys: ['uptimeKumaApiKey'] },
     { id: 'soulseek', name: 'Soulseek', icon: 'fas fa-download', keys: ['soulseekApiKey'] },
+    { id: 'nzbget', name: 'NZBGet', icon: 'fas fa-download', keys: ['nzbgetUsername', 'nzbgetPassword'] },
     { id: 'minio', name: 'MinIO', icon: 'fas fa-database', keys: ['minioEndpoint', 'minioAccessKey', 'minioSecretKey', 'minioCdnUrl', 'minioBucketName'] },
     { id: 'docker-hosts', name: 'Docker hosts', icon: 'fab fa-docker', keys: ['dockerHosts'] },
     { id: 'docker-updates', name: 'Docker updates', icon: 'fas fa-cloud-download-alt', keys: ['updateScriptRoot'] }

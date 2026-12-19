@@ -90,6 +90,7 @@ describe('CustomLinkComponent', () => {
         expect(keyFor('Sonarr')).toBe(WebSocketKey.SonarrActivity);
         expect(keyFor('Pihole Primary')).toBe(WebSocketKey.PiHoleActivity);
         expect(keyFor('qBittorrent')).toBe(WebSocketKey.QBitTorrentStats);
+        expect(keyFor('NZBGet')).toBe(WebSocketKey.NzbGetStats);
         expect(keyFor('Soulseek')).toBe(WebSocketKey.SoulseekStats);
         expect(keyFor('slskd')).toBe(WebSocketKey.SoulseekStats);
         expect(keyFor('Uptime Kuma')).toBe(WebSocketKey.UptimeKumaActivity);

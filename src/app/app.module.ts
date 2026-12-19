@@ -75,6 +75,9 @@ import { SettingsPageComponent } from '../pages/settings-page/settings-page.comp
 import { QBitTorrentDetailsComponent } from '../components/custom-link/custom-details/qbittorrent-details/qbittorrent-details.component';
 import { QBitTorrentService } from '../services/qbittorrent-service/qbittorrent.service';
 import { QBitTorrentRepository } from '../services/qbittorrent-service/qbittorrent.repository';
+import { NzbGetDetailsComponent } from '../components/custom-link/custom-details/nzbget-details/nzbget-details.component';
+import { NzbGetService } from '../services/nzbget-service/nzbget.service';
+import { NzbGetRepository } from '../services/nzbget-service/nzbget.repository';
 import { TautulliDetailsComponent } from '../components/custom-link/custom-details/tautulli-details/tautulli-details.component';
 import { TautulliService } from '../services/tautulli-service/tautulli.service';
 import { TautulliRepository } from '../services/tautulli-service/tautulli.repository';
@@ -116,6 +119,7 @@ import { SoulseekRepository } from '../services/soulseek-service/soulseek.reposi
         NotepadPageComponent,
         UptimeKumaDetailsComponent,
         QBitTorrentDetailsComponent,
+        NzbGetDetailsComponent,
         TautulliDetailsComponent,
         SoulseekDetailsComponent,
         WidgetSkeletonComponent
@@ -170,6 +174,8 @@ import { SoulseekRepository } from '../services/soulseek-service/soulseek.reposi
         UptimeKumaRepository,
         QBitTorrentService,
         QBitTorrentRepository,
+        NzbGetService,
+        NzbGetRepository,
         TautulliService,
         TautulliRepository,
         SoulseekService,
