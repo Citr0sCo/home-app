@@ -1,0 +1,26 @@
+@if (isLoading()) {
+  <widget-skeleton></widget-skeleton>
+} @else if (stats()) {
+  <div class="soulseek__details">
+    <div class="o-grid o-grid--static">
+      <div class="o-grid__col o-grid__col--equal">
+        <div class="c-widget-stat soulseek-stat">
+          {{ formattedDownloaded() }}
+          <div class="small">Downloaded (30d)</div>
+        </div>
+      </div>
+      <div class="o-grid__col o-grid__col--equal">
+        <div class="c-widget-stat soulseek-stat">
+          {{ formattedUploaded() }}
+          <div class="small">Uploaded (30d)</div>
+        </div>
+      </div>
+      <div class="o-grid__col o-grid__col--equal">
+        <div class="c-widget-stat soulseek-stat">
+          {{ formattedRatio() }}
+          <div class="small">Ratio (30d)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+}

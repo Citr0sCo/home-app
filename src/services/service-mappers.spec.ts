@@ -15,6 +15,7 @@ import { PlexMapper } from './plex-service/plex.mapper';
 import { RadarrMapper } from './radarr-service/radarr.mapper';
 import { ReadarrMapper } from './readarr-service/readarr.mapper';
 import { SonarrMapper } from './sonarr-service/sonarr.mapper';
+import { SoulseekMapper } from './soulseek-service/soulseek.mapper';
 import { StatMapper } from './stats-service/stat.mapper';
 import { TautulliMapper } from './tautulli-service/tautulli.mapper';
 import { UptimeKumaMapper } from './uptime-kuma-service/uptime-kuma.mapper';
@@ -370,6 +371,39 @@ describe('service mappers', () => {
             totalMovies: 0,
             totalShows: 0,
             totalUsers: 0
+        });
+    });
+
+    it('maps Soulseek transfer totals and ratios from stats and websocket payloads', () => {
+        expect(SoulseekMapper.mapStats({
+            Identifier: 'soulseek-1',
+            DownloadedBytes: 1073741824,
+            UploadedBytes: 536870912,
+            Ratio: 0.5
+        })).toEqual({
+            identifier: 'soulseek-1',
+            downloadedBytes: 1073741824,
+            uploadedBytes: 536870912,
+            ratio: 0.5
+        });
+
+        expect(SoulseekMapper.mapActivities({ Response: { Data: { Activities: [{
+            Identifier: 'soulseek-1',
+            DownloadedBytes: 2048,
+            UploadedBytes: 4096,
+            Ratio: 2
+        }] } } })).toEqual([{
+            identifier: 'soulseek-1',
+            downloadedBytes: 2048,
+            uploadedBytes: 4096,
+            ratio: 2
+        }]);
+
+        expect(SoulseekMapper.mapStats({ Identifier: 'soulseek-1', Ratio: null })).toEqual({
+            identifier: 'soulseek-1',
+            downloadedBytes: 0,
+            uploadedBytes: 0,
+            ratio: null
         });
     });
 });

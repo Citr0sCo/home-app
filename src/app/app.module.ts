@@ -78,6 +78,9 @@ import { QBitTorrentRepository } from '../services/qbittorrent-service/qbittorre
 import { TautulliDetailsComponent } from '../components/custom-link/custom-details/tautulli-details/tautulli-details.component';
 import { TautulliService } from '../services/tautulli-service/tautulli.service';
 import { TautulliRepository } from '../services/tautulli-service/tautulli.repository';
+import { SoulseekDetailsComponent } from '../components/custom-link/custom-details/soulseek-details/soulseek-details.component';
+import { SoulseekService } from '../services/soulseek-service/soulseek.service';
+import { SoulseekRepository } from '../services/soulseek-service/soulseek.repository';
 
 @NgModule({
     declarations: [
@@ -114,6 +117,7 @@ import { TautulliRepository } from '../services/tautulli-service/tautulli.reposi
         UptimeKumaDetailsComponent,
         QBitTorrentDetailsComponent,
         TautulliDetailsComponent,
+        SoulseekDetailsComponent,
         WidgetSkeletonComponent
     ],
     bootstrap: [AppComponent],
@@ -168,6 +172,8 @@ import { TautulliRepository } from '../services/tautulli-service/tautulli.reposi
         QBitTorrentRepository,
         TautulliService,
         TautulliRepository,
+        SoulseekService,
+        SoulseekRepository,
         provideHttpClient(withInterceptors([pendingRequestCancellationInterceptor, snapshotFreshnessInterceptor]))
     ]
 })
