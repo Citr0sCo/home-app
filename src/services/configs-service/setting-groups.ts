@@ -30,8 +30,7 @@ const SETTING_GROUPS: Array<ISettingGroupDefinition> = [
     { id: 'soulseek', name: 'Soulseek', icon: 'fas fa-download', keys: ['soulseekApiKey'] },
     { id: 'nzbget', name: 'NZBGet', icon: 'fas fa-download', keys: ['nzbgetUsername', 'nzbgetPassword'] },
     { id: 'minio', name: 'MinIO', icon: 'fas fa-database', keys: ['minioEndpoint', 'minioAccessKey', 'minioSecretKey', 'minioCdnUrl', 'minioBucketName'] },
-    { id: 'docker-hosts', name: 'Docker hosts', icon: 'fab fa-docker', keys: ['dockerHosts'] },
-    { id: 'docker-updates', name: 'Docker updates', icon: 'fas fa-cloud-download-alt', keys: ['updateScriptRoot'] }
+    { id: 'docker-hosts', name: 'Docker hosts', icon: 'fab fa-docker', keys: ['dockerHosts'] }
 ];
 
 const OTHER_GROUP: Omit<ISettingGroupDefinition, 'keys'> = { id: 'other', name: 'Other', icon: 'fas fa-sliders-h' };

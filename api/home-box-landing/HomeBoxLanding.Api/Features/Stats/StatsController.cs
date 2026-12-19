@@ -1,5 +1,4 @@
 using HomeBoxLanding.Api.Core.Polling;
-using HomeBoxLanding.Api.Core.Shell;
 using HomeBoxLanding.Api.Features.Stats.Types;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,7 +12,7 @@ public class StatsController : ControllerBase
 
     public StatsController()
     {
-        _service = new StatsService(ShellService.Instance(), StatsServiceCache.Instance());
+        _service = new StatsService(StatsServiceCache.Instance());
     }
 
     [HttpGet]

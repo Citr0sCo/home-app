@@ -11,7 +11,7 @@ namespace HomeBoxLanding.Api.Features.ContainerUsage;
 /// Reads CPU and memory for every container on every docker host entered on
 /// the settings page, through their docker socket proxies. Swarm replicas are
 /// combined into one entry per service. All reachable hosts also feed the top
-/// bar together, in place of running `docker stats` through the host pipe.
+/// bar together.
 /// </summary>
 public class ContainerUsageService : DemandAwarePoller
 {
@@ -20,7 +20,6 @@ public class ContainerUsageService : DemandAwarePoller
     private const int ConcurrentRequestsPerHost = 6;
 
     private static readonly ConcurrentDictionary<string, CpuReading> PreviousReadings = new();
-    private static volatile ServerStatsSource _serverStatsSource = ServerStatsSource.Unknown;
 
     private readonly IDockerProxyClient _client;
     private readonly Func<string?> _hostsSetting;
@@ -34,23 +33,7 @@ public class ContainerUsageService : DemandAwarePoller
         _hostsSetting = hostsSetting ?? DockerHosts.ReadSetting;
     }
 
-    private enum ServerStatsSource
-    {
-        Unknown,
-        Proxy,
-        HostPipe
-    }
-
     protected override string PollerName => "Container usage";
-
-    /// <summary>
-    /// True while the top bar is fed from the docker proxies, or may be once
-    /// the first poll has found one, so the host pipe is left alone.
-    /// </summary>
-    public static bool SuppliesServerStats(string? hostsSetting)
-    {
-        return DockerHosts.Parse(hostsSetting).Count > 0 && _serverStatsSource != ServerStatsSource.HostPipe;
-    }
 
     public Snapshot<ContainerUsageResponse> GetLatest()
     {
@@ -103,15 +86,8 @@ public class ContainerUsageService : DemandAwarePoller
 
         if (usage.ServerStats is not null)
         {
-            _serverStatsSource = ServerStatsSource.Proxy;
             StatsServiceCache.Instance().SetStats(usage.ServerStats);
             WebSockets.WebSocketManager.Instance().SendToAllClients(WebSocketKey.ServerStats, usage.ServerStats, recordedAt);
-        }
-        else
-        {
-            // No proxy lists home-app's own container (or none is set up), so
-            // the top bar keeps reading `docker stats` through the host pipe.
-            _serverStatsSource = ServerStatsSource.HostPipe;
         }
 
         return snapshot;

@@ -11,7 +11,6 @@ public enum WebSocketKey
     TautulliStats,
     RadarrActivity,
     SonarrActivity,
-    DockerAppUpdateProgress,
     LidarrActivity,
     ReadarrActivity,
     UptimeKumaActivity,

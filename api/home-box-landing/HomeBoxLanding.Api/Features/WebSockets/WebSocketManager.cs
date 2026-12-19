@@ -22,10 +22,6 @@ public interface IWebSocketManager : ISubscriber
 
 public class WebSocketManager : IWebSocketManager
 {
-    // Messages that describe a moment in a process rather than current state
-    // are not replayed to clients that connect later.
-    private static readonly HashSet<WebSocketKey> TransientKeys = new() { WebSocketKey.DockerAppUpdateProgress };
-
     private readonly ConcurrentDictionary<Guid, InternalWebSocket> _clients;
     private readonly ConcurrentDictionary<WebSocketKey, (object Data, DateTime RecordedAt)> _lastMessages = new();
     private static IWebSocketManager? _instance;
@@ -257,8 +253,7 @@ public class WebSocketManager : IWebSocketManager
     {
         var timestamp = recordedAt ?? DateTime.UtcNow;
 
-        if (!TransientKeys.Contains(key))
-            _lastMessages[key] = (data, timestamp);
+        _lastMessages[key] = (data, timestamp);
 
         foreach (var client in _clients.Keys)
             Send(client, key, data, timestamp);
