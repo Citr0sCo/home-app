@@ -4,7 +4,7 @@ namespace HomeBoxLanding.Api.Features.ContainerUsage;
 
 public record DockerContainer(string Id, string Name, string? ServiceName, string? Stack);
 
-public record DockerHostInfo(string? Name, double MemoryTotal);
+public record DockerHostInfo(string? Name, double MemoryTotal, int CpuCount = 0);
 
 public interface IDockerProxyClient
 {
@@ -30,7 +30,10 @@ public class DockerProxyClient : IDockerProxyClient
     public async Task<DockerHostInfo> GetHostInfo(string host, CancellationToken cancellationToken)
     {
         var info = await GetJson<JObject>($"{host}/info", cancellationToken);
-        return new DockerHostInfo(info.Value<string>("Name"), info.Value<double?>("MemTotal") ?? 0);
+        return new DockerHostInfo(
+            info.Value<string>("Name"),
+            info.Value<double?>("MemTotal") ?? 0,
+            info.Value<int?>("NCPU") ?? 0);
     }
 
     public async Task<List<DockerContainer>> ListRunningContainers(string host, CancellationToken cancellationToken)
