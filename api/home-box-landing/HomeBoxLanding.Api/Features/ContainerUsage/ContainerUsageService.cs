@@ -234,7 +234,7 @@ public class ContainerUsageService : DemandAwarePoller
         return new StatsResponse
         {
             Stats = hosts.SelectMany(host => host.Containers.Select(reading => ToStatModel(host, reading, totalCpuCount, totalMemory, disk))).ToList(),
-            Nodes = hosts.Select(ToNodeStat).ToList()
+            Nodes = hosts.Select(ToNodeStat).OrderBy(node => node.Name, StringComparer.OrdinalIgnoreCase).ToList()
         };
     }
 

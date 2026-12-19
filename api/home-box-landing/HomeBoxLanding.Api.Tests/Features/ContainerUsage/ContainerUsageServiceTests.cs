@@ -146,26 +146,26 @@ public class ContainerUsageServiceTests
         Assert.That(usage.ServerStats, Is.Not.Null);
         Assert.That(usage.ServerStats!.Nodes.Select(node => node.Name), Is.EqualTo(new[]
         {
-            "docker-swarm-01", "docker-swarm-02", "docker-local"
+            "docker-local", "docker-swarm-01", "docker-swarm-02"
         }));
 
-        var swarmOne = usage.ServerStats.Nodes[0];
+        var local = usage.ServerStats.Nodes[0];
+        Assert.That(local.CpuUsage!.Percentage, Is.EqualTo(0.5).Within(0.001));
+        Assert.That(local.MemoryUsage!.Used, Is.EqualTo(Gigabyte).Within(1));
+        Assert.That(local.MemoryUsage!.Total, Is.EqualTo(8 * Gigabyte));
+        Assert.That(local.MemoryUsage!.Percentage, Is.EqualTo(12.5).Within(0.001));
+
+        var swarmOne = usage.ServerStats.Nodes[1];
         Assert.That(swarmOne.CpuUsage!.Percentage, Is.EqualTo(1.1).Within(0.001));
         Assert.That(swarmOne.CpuUsage!.Total, Is.EqualTo(4));
         Assert.That(swarmOne.MemoryUsage!.Used, Is.EqualTo(1.1 * Gigabyte).Within(1));
         Assert.That(swarmOne.MemoryUsage!.Total, Is.EqualTo(16 * Gigabyte));
         Assert.That(swarmOne.MemoryUsage!.Percentage, Is.EqualTo(6.88).Within(0.01));
 
-        var swarmTwo = usage.ServerStats.Nodes[1];
+        var swarmTwo = usage.ServerStats.Nodes[2];
         Assert.That(swarmTwo.CpuUsage!.Percentage, Is.EqualTo(3.1).Within(0.001));
         Assert.That(swarmTwo.MemoryUsage!.Used, Is.EqualTo(2.1 * Gigabyte).Within(1));
         Assert.That(swarmTwo.MemoryUsage!.Percentage, Is.EqualTo(13.12).Within(0.001));
-
-        var local = usage.ServerStats.Nodes[2];
-        Assert.That(local.CpuUsage!.Percentage, Is.EqualTo(0.5).Within(0.001));
-        Assert.That(local.MemoryUsage!.Used, Is.EqualTo(Gigabyte).Within(1));
-        Assert.That(local.MemoryUsage!.Total, Is.EqualTo(8 * Gigabyte));
-        Assert.That(local.MemoryUsage!.Percentage, Is.EqualTo(12.5).Within(0.001));
     }
 
     [Test]
