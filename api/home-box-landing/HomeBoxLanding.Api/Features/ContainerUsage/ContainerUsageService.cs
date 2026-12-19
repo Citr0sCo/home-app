@@ -233,7 +233,33 @@ public class ContainerUsageService : DemandAwarePoller
 
         return new StatsResponse
         {
-            Stats = hosts.SelectMany(host => host.Containers.Select(reading => ToStatModel(host, reading, totalCpuCount, totalMemory, disk))).ToList()
+            Stats = hosts.SelectMany(host => host.Containers.Select(reading => ToStatModel(host, reading, totalCpuCount, totalMemory, disk))).ToList(),
+            Nodes = hosts.Select(ToNodeStat).ToList()
+        };
+    }
+
+    private static NodeStatModel ToNodeStat(HostReadings host)
+    {
+        var cpuCount = Math.Max(host.Info.CpuCount, 0);
+        var cpuPercentage = Math.Clamp(host.Containers.Sum(reading => reading.CpuPercentage ?? 0), 0, 100);
+        var memoryUsed = host.Containers.Sum(reading => reading.MemoryUsed);
+        var memoryTotal = host.Info.MemoryTotal;
+
+        return new NodeStatModel
+        {
+            Name = string.IsNullOrEmpty(host.Status.NodeName) ? host.Status.Address : host.Status.NodeName,
+            CpuUsage = new Stat
+            {
+                Percentage = Math.Round(cpuPercentage, 2),
+                Total = cpuCount,
+                Used = Math.Round(cpuPercentage * cpuCount / 100, 2)
+            },
+            MemoryUsage = new Stat
+            {
+                Used = memoryUsed,
+                Total = memoryTotal,
+                Percentage = memoryTotal > 0 ? Math.Round(memoryUsed / memoryTotal * 100, 2) : 0
+            }
         };
     }
 

@@ -18,8 +18,21 @@
               </div>
             </div>
           </div>
-          <div class="custom-progress-bar">
-            <div class="custom-progress-bar__fill" [style]="'width:' + roundToTwoDecmalPoints(stats()!.cpuUsage.percentage) + '%;'"></div>
+          <div class="resource-bars">
+            @if (nodeStats().length > 0) {
+              @for (node of nodeStats(); track $index) {
+                <div class="custom-progress-bar resource-bars__bar"
+                     [title]="cpuNodeTitle(node)"
+                     [attr.aria-label]="cpuNodeTitle(node)">
+                  <div class="custom-progress-bar__fill"
+                       [style.width.%]="clampPercentage(node.cpuUsage?.percentage)"></div>
+                </div>
+              }
+            } @else {
+              <div class="custom-progress-bar resource-bars__bar">
+                <div class="custom-progress-bar__fill" [style]="'width:' + clampPercentage(stats()!.cpuUsage.percentage) + '%;'"></div>
+              </div>
+            }
           </div>
         </div>
       </div>
@@ -43,9 +56,22 @@
               </div>
             </div>
           </div>
-          <div class="custom-progress-bar">
-            <div class="custom-progress-bar__fill"
-            [style]="'width:' + stats()!.memoryUsage.percentage + '%;'"></div>
+          <div class="resource-bars">
+            @if (nodeStats().length > 0) {
+              @for (node of nodeStats(); track $index) {
+                <div class="custom-progress-bar resource-bars__bar"
+                     [title]="memoryNodeTitle(node)"
+                     [attr.aria-label]="memoryNodeTitle(node)">
+                  <div class="custom-progress-bar__fill"
+                       [style.width.%]="clampPercentage(node.memoryUsage?.percentage)"></div>
+                </div>
+              }
+            } @else {
+              <div class="custom-progress-bar resource-bars__bar">
+                <div class="custom-progress-bar__fill"
+                [style]="'width:' + clampPercentage(stats()!.memoryUsage.percentage) + '%;'"></div>
+              </div>
+            }
           </div>
         </div>
       </div>
@@ -70,7 +96,7 @@
             </div>
           </div>
           <div class="custom-progress-bar">
-            <div class="custom-progress-bar__fill" [style]="'width:' + stats()!.diskUsage.percentage + '%;'"></div>
+            <div class="custom-progress-bar__fill" [style]="'width:' + clampPercentage(stats()!.diskUsage.percentage) + '%;'"></div>
           </div>
         </div>
       </div>
