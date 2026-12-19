@@ -50,7 +50,7 @@ public class RadarrService : DemandAwarePoller
     {
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(20);
-        var result = httpClient.GetAsync($"{link.Url}api/v3/movie?apiKey={SettingsService.ResolveValue("ASPNETCORE_RADARR_API_KEY")}").Result;
+        var result = httpClient.GetAsync($"{link.Url}api/v3/movie?apiKey={SettingsService.ResolveValue("radarrApiKey")}").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         List<RadarrMovie>? parsedResponse;
@@ -71,7 +71,7 @@ public class RadarrService : DemandAwarePoller
     {
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(20);
-        var result = httpClient.GetAsync($"{link.Url}api/v3/queue?apiKey={SettingsService.ResolveValue("ASPNETCORE_RADARR_API_KEY")}").Result;
+        var result = httpClient.GetAsync($"{link.Url}api/v3/queue?apiKey={SettingsService.ResolveValue("radarrApiKey")}").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         RadarrQueue? parsedResponse;
@@ -92,7 +92,7 @@ public class RadarrService : DemandAwarePoller
     {
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(20);
-        var result = httpClient.GetAsync($"{link.Url}api/v3/health?apiKey={SettingsService.ResolveValue("ASPNETCORE_RADARR_API_KEY")}").Result;
+        var result = httpClient.GetAsync($"{link.Url}api/v3/health?apiKey={SettingsService.ResolveValue("radarrApiKey")}").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         List<RadarrHealth>? parsedResponse;

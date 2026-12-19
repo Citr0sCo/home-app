@@ -56,8 +56,8 @@ public class FuelFinderClient
         _delay = delay ?? Task.Delay;
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
         _credentials = credentials ?? (() => (
-            SettingsService.ResolveValue("ASPNETCORE_FUEL_FINDER_CLIENT_ID") ?? "",
-            SettingsService.ResolveValue("ASPNETCORE_FUEL_FINDER_CLIENT_SECRET") ?? ""));
+            SettingsService.ResolveValue("fuelFinderClientId") ?? "",
+            SettingsService.ResolveValue("fuelFinderClientSecret") ?? ""));
     }
 
     public int RequestCount { get; private set; }

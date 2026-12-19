@@ -27,7 +27,7 @@ public class UptimeKumaService : DemandAwarePoller
             return new UptimeKumaActivityResponse();
 
         var baseUrl = $"http://{link.Host}:{link.Port}";
-        var apiKey = SettingsService.ResolveValue("ASPNETCORE_UPTIME_KUMA_API_KEY");
+        var apiKey = SettingsService.ResolveValue("uptimeKumaApiKey");
         var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($":{apiKey}"));
 
         var httpClient = new HttpClient();

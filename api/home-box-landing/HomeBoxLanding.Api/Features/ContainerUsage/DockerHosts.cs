@@ -8,7 +8,7 @@ namespace HomeBoxLanding.Api.Features.ContainerUsage;
 /// </summary>
 public static class DockerHosts
 {
-    public const string EnvironmentVariable = "ASPNETCORE_DOCKER_HOSTS";
+    public const string SettingKey = "dockerHosts";
     public const int DefaultPort = 2375;
 
     private static readonly Regex Address = new(
@@ -16,19 +16,19 @@ public static class DockerHosts
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>
-    /// The value saved on the settings page, or the environment variable.
+    /// The value saved on the settings page.
     /// </summary>
     public static string? ReadSetting()
     {
         try
         {
-            return SettingsService.ResolveValue(EnvironmentVariable);
+            return SettingsService.ResolveValue(SettingKey);
         }
         catch (Exception)
         {
             // The settings table is not there yet, for example before the
             // first migration has run.
-            return Environment.GetEnvironmentVariable(EnvironmentVariable);
+            return null;
         }
     }
 

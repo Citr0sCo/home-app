@@ -27,7 +27,7 @@ public class PlexService : DemandAwarePoller
 
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(2);
-        var result = httpClient.GetAsync($"http://{link.Host}:{link.Port}/api/v2?apikey={SettingsService.ResolveValue("ASPNETCORE_TAUTULLI_API_KEY")}&cmd=get_activity").Result;
+        var result = httpClient.GetAsync($"http://{link.Host}:{link.Port}/api/v2?apikey={SettingsService.ResolveValue("tautulliApiKey")}&cmd=get_activity").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         return JsonConvert.DeserializeObject<PlexActivityResponse>(response) ?? new PlexActivityResponse();

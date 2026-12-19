@@ -52,7 +52,6 @@
                   @if (setting.isConfigured) { <span class="setting-card__state">Configured</span> } @else { <span class="setting-card__state setting-card__state--empty">Not configured</span> }
                 </div>
                 <label class="setting-card__field">
-                  <span>{{ setting.environmentVariable }}</span>
                   <div class="setting-card__input">
                     <input class="form-control" [type]="setting.isSecret && !isSecretVisible(setting.key) ? 'password' : 'text'" [(ngModel)]="setting.value" [attr.aria-label]="setting.label">
                     @if (setting.isSecret) {

@@ -52,7 +52,7 @@ public class SonarrService : DemandAwarePoller
     {
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(20);
-        var result = httpClient.GetAsync($"{link.Url}api/v3/series?apiKey={SettingsService.ResolveValue("ASPNETCORE_SONARR_API_KEY")}").Result;
+        var result = httpClient.GetAsync($"{link.Url}api/v3/series?apiKey={SettingsService.ResolveValue("sonarrApiKey")}").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         List<SonarrSeries>? parsedResponse;
@@ -73,7 +73,7 @@ public class SonarrService : DemandAwarePoller
     {
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(20);
-        var result = httpClient.GetAsync($"{link.Url}api/v3/wanted/missing?apiKey={SettingsService.ResolveValue("ASPNETCORE_SONARR_API_KEY")}").Result;
+        var result = httpClient.GetAsync($"{link.Url}api/v3/wanted/missing?apiKey={SettingsService.ResolveValue("sonarrApiKey")}").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         SonarrMissing? parsedResponse;
@@ -94,7 +94,7 @@ public class SonarrService : DemandAwarePoller
     {
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(20);
-        var result = httpClient.GetAsync($"{link.Url}api/v3/queue?apiKey={SettingsService.ResolveValue("ASPNETCORE_SONARR_API_KEY")}").Result;
+        var result = httpClient.GetAsync($"{link.Url}api/v3/queue?apiKey={SettingsService.ResolveValue("sonarrApiKey")}").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         SonarrQueue? parsedResponse;
@@ -115,7 +115,7 @@ public class SonarrService : DemandAwarePoller
     {
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(20);
-        var result = httpClient.GetAsync($"{link.Url}api/v3/health?apiKey={SettingsService.ResolveValue("ASPNETCORE_SONARR_API_KEY")}").Result;
+        var result = httpClient.GetAsync($"{link.Url}api/v3/health?apiKey={SettingsService.ResolveValue("sonarrApiKey")}").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         List<SonarrHealth>? parsedResponse;
