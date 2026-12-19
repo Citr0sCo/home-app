@@ -335,13 +335,17 @@ describe('service mappers', () => {
             TotalTorrents: 12,
             UploadRate: 1048576,
             DownloadRate: 2097152,
-            TotalLeeches: 4
+            TotalLeeches: 4,
+            DownloadedLast30Days: 314572800,
+            UploadedLast30Days: 104857600
         }] } } })).toEqual([{
             identifier: 'qbittorrent-1',
             totalTorrents: 12,
             uploadRate: 1048576,
             downloadRate: 2097152,
-            totalLeeches: 4
+            totalLeeches: 4,
+            downloadedLast30Days: 314572800,
+            uploadedLast30Days: 104857600
         }]);
 
         expect(QBitTorrentMapper.mapStats({ Identifier: 'qbittorrent-1' })).toEqual({
@@ -349,7 +353,9 @@ describe('service mappers', () => {
             totalTorrents: 0,
             uploadRate: 0,
             downloadRate: 0,
-            totalLeeches: 0
+            totalLeeches: 0,
+            downloadedLast30Days: 0,
+            uploadedLast30Days: 0
         });
     });
 

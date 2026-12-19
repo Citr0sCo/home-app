@@ -7,4 +7,6 @@ public class QBitTorrentStatsResponse
     public long UploadRate { get; set; }
     public long DownloadRate { get; set; }
     public int TotalLeeches { get; set; }
+    public long DownloadedLast30Days { get; set; }
+    public long UploadedLast30Days { get; set; }
 }

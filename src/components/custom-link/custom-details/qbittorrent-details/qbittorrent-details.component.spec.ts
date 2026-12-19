@@ -4,7 +4,7 @@ import { QBitTorrentService } from '../../../../services/qbittorrent-service/qbi
 import { IQBitTorrentStats } from '../../../../services/qbittorrent-service/types/qbittorrent-stats.type';
 
 describe('QBitTorrentDetailsComponent', () => {
-    it('formats upload and download rates with lowercase kilobytes', () => {
+    it('formats downloaded and uploaded totals for the last 30 days', () => {
         const activities = new Subject<Array<IQBitTorrentStats>>();
         const service = {
             activities,
@@ -13,7 +13,9 @@ describe('QBitTorrentDetailsComponent', () => {
                 totalTorrents: 12,
                 uploadRate: 10240,
                 downloadRate: 1048576,
-                totalLeeches: 4
+                totalLeeches: 4,
+                downloadedLast30Days: 1073741824,
+                uploadedLast30Days: 1610612736
             }),
             ngOnInit: vi.fn(),
             ngOnDestroy: vi.fn()
@@ -23,8 +25,8 @@ describe('QBitTorrentDetailsComponent', () => {
 
         component.ngOnInit();
 
-        expect(component.formattedUploadRate()).toBe('10 kB/s');
-        expect(component.formattedDownloadRate()).toBe('1.0 MB/s');
+        expect(component.formattedDownloadedLast30Days()).toBe('1.0 GB');
+        expect(component.formattedUploadedLast30Days()).toBe('1.5 GB');
         expect(component.isLoading()).toBe(false);
 
         activities.next([{
@@ -32,11 +34,13 @@ describe('QBitTorrentDetailsComponent', () => {
             totalTorrents: 14,
             uploadRate: 1024,
             downloadRate: 1073741824,
-            totalLeeches: 5
+            totalLeeches: 5,
+            downloadedLast30Days: 524288000,
+            uploadedLast30Days: 15728640
         }]);
 
-        expect(component.formattedUploadRate()).toBe('1.0 kB/s');
-        expect(component.formattedDownloadRate()).toBe('1.0 GB/s');
+        expect(component.formattedDownloadedLast30Days()).toBe('500 MB');
+        expect(component.formattedUploadedLast30Days()).toBe('15 MB');
         expect(component.stats()?.totalTorrents).toBe(14);
 
         component.ngOnDestroy();
