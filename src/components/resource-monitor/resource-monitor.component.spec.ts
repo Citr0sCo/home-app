@@ -73,6 +73,61 @@ describe('ResourceMonitorComponent', () => {
     expect(component.stats()?.cpuUsage.percentage).toBe(100);
   });
 
+  it('should show a single row of bars per node with hover labels', () => {
+    fixture.componentRef.setInput('allStats', [
+      {
+        name: 'container',
+        cpuUsage: { percentage: 50, total: 8, used: 4 },
+        memoryUsage: { percentage: 50, total: 32e9, used: 16e9 },
+        diskUsage: { percentage: 25, total: 100e9, used: 25e9 }
+      }
+    ]);
+    fixture.componentRef.setInput('nodes', [
+      {
+        name: 'docker-swarm-01',
+        cpuUsage: { percentage: 12.5, total: 4, used: 0.5 },
+        memoryUsage: { percentage: 25, total: 16e9, used: 4e9 }
+      },
+      {
+        name: 'docker-swarm-02',
+        cpuUsage: { percentage: 150, total: 4, used: 6 },
+        memoryUsage: { percentage: 50, total: 16e9, used: 8e9 }
+      }
+    ]);
+    fixture.detectChanges();
+
+    const sections = fixture.nativeElement.querySelectorAll('.col-md-4');
+    const cpuBars = sections[0].querySelectorAll('.resource-bars__bar');
+    const memoryBars = sections[1].querySelectorAll('.resource-bars__bar');
+
+    expect(cpuBars.length).toBe(2);
+    expect(memoryBars.length).toBe(2);
+    expect(cpuBars[0].getAttribute('title')).toBe('docker-swarm-01: CPU 12.5%');
+    expect(cpuBars[1].getAttribute('title')).toBe('docker-swarm-02: CPU 100%');
+    expect(cpuBars[0].querySelector('.custom-progress-bar__fill').style.width).toBe('12.5%');
+    expect(cpuBars[1].querySelector('.custom-progress-bar__fill').style.width).toBe('100%');
+    expect(memoryBars[0].getAttribute('title')).toContain('docker-swarm-01');
+    expect(memoryBars[0].getAttribute('title')).toContain('Memory');
+    expect(memoryBars[0].getAttribute('title')).toContain('25%');
+    expect(memoryBars[0].querySelector('.custom-progress-bar__fill').style.width).toBe('25%');
+  });
+
+  it('should keep one aggregate bar when no node stats are provided', () => {
+    fixture.componentRef.setInput('allStats', [
+      {
+        name: 'container',
+        cpuUsage: { percentage: 50, total: 8, used: 4 },
+        memoryUsage: { percentage: 50, total: 32e9, used: 16e9 },
+        diskUsage: { percentage: 25, total: 100e9, used: 25e9 }
+      }
+    ]);
+    fixture.detectChanges();
+
+    const sections = fixture.nativeElement.querySelectorAll('.col-md-4');
+    expect(sections[0].querySelectorAll('.resource-bars__bar').length).toBe(1);
+    expect(sections[1].querySelectorAll('.resource-bars__bar').length).toBe(1);
+  });
+
   it('should use zero-safe defaults for incomplete container stats', () => {
     const incompleteStats = [{
       name: 'container-with-missing-values',

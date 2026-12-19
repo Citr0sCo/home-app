@@ -1,5 +1,6 @@
 import { Component, computed, input, Signal } from '@angular/core';
 import { IStatModel } from '../../services/stats-service/types/stat-model.type';
+import { INodeStats } from '../../services/stats-service/types/node-stats.type';
 
 @Component({
     selector: 'resource-monitor',
@@ -10,8 +11,10 @@ import { IStatModel } from '../../services/stats-service/types/stat-model.type';
 export class ResourceMonitorComponent {
 
     public allStats = input<Array<IStatModel> | undefined>([]);
+    public nodes = input<Array<INodeStats> | undefined>([]);
 
     public stats: Signal<IStatModel | null> = computed(() => this.aggregateStats(this.allStats()));
+    public nodeStats: Signal<Array<INodeStats>> = computed(() => this.nodes() ?? []);
 
     public bytesToGigaBytes(valueInBytes: number): number {
         return Math.round((valueInBytes / 1000000000) * 100) / 100;
@@ -19,6 +22,26 @@ export class ResourceMonitorComponent {
 
     public roundToTwoDecmalPoints(valueInBytes: number): number {
         return Math.round((valueInBytes) * 100) / 100;
+    }
+
+    public clampPercentage(value: number | undefined): number {
+        return Math.min(100, Math.max(0, this.roundToTwoDecmalPoints(value ?? 0)));
+    }
+
+    public cpuNodeTitle(node: INodeStats): string {
+        return `${this.nodeName(node)}: CPU ${this.clampPercentage(node.cpuUsage?.percentage)}%`;
+    }
+
+    public memoryNodeTitle(node: INodeStats): string {
+        const used = this.bytesToGigaBytes(node.memoryUsage?.used ?? 0);
+        const total = this.bytesToGigaBytes(node.memoryUsage?.total ?? 0);
+        const percentage = this.clampPercentage(node.memoryUsage?.percentage);
+
+        return `${this.nodeName(node)}: Memory ${used} GiB / ${total} GiB (${percentage}%)`;
+    }
+
+    private nodeName(node: INodeStats): string {
+        return node.name?.trim() || 'node';
     }
 
     private aggregateStats(statsArray: Array<IStatModel> | undefined): IStatModel | null {

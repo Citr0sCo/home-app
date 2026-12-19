@@ -1,3 +1,16 @@
 .resource-monitor {
 
+    .resource-bars {
+        display: flex;
+        gap: 3px;
+        margin-top: 5px;
+
+        &__bar.custom-progress-bar {
+            flex: 1 1 0;
+            width: auto;
+            min-width: 0;
+            margin-top: 0;
+            cursor: default;
+        }
+    }
 }
