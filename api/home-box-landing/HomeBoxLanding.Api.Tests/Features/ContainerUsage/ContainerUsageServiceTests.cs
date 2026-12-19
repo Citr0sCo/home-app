@@ -23,19 +23,19 @@ public class ContainerUsageServiceTests
         _prefix = Guid.NewGuid().ToString("N")[..8];
         _client = new FakeDockerProxyClient();
 
-        _client.AddHost(SwarmOne, "docker-swarm-01", 16 * Gigabyte,
+        _client.AddHost(SwarmOne, "docker-swarm-01", 16 * Gigabyte, 4,
             Container($"{_prefix}-app", "home-app_app.1.aaa", "home-app_app", "home-app", cpu: 1_000, system: 100_000, memory: Gigabyte),
             Container($"{_prefix}-proxy1", "docker_proxy_dockerproxy.1.bbb", "docker_proxy_dockerproxy", "docker_proxy", cpu: 100, system: 100_000, memory: 0.1 * Gigabyte));
-        _client.AddHost(SwarmTwo, "docker-swarm-02", 16 * Gigabyte,
+        _client.AddHost(SwarmTwo, "docker-swarm-02", 16 * Gigabyte, 4,
             Container($"{_prefix}-sonarr", "sonarr_sonarr.1.ccc", "sonarr_sonarr", "sonarr", cpu: 3_000, system: 100_000, memory: 2 * Gigabyte),
             Container($"{_prefix}-proxy2", "docker_proxy_dockerproxy.2.ddd", "docker_proxy_dockerproxy", "docker_proxy", cpu: 100, system: 100_000, memory: 0.1 * Gigabyte));
-        _client.AddHost(Standalone, "docker-local", 8 * Gigabyte,
+        _client.AddHost(Standalone, "docker-local", 8 * Gigabyte, 2,
             Container($"{_prefix}-qbit", "qbittorrent", null, "gluetun", cpu: 500, system: 100_000, memory: Gigabyte));
     }
 
-    private ContainerUsageService CreateService(string hosts, params string[] localIds)
+    private ContainerUsageService CreateService(string hosts)
     {
-        return new ContainerUsageService(_client, () => hosts, () => localIds);
+        return new ContainerUsageService(_client, () => hosts);
     }
 
     [Test]
@@ -118,20 +118,39 @@ public class ContainerUsageServiceTests
     }
 
     [Test]
-    public void FeedsTheTopBarFromTheHostThatRunsHomeApp()
+    public void FeedsTheTopBarFromEveryReachableHostTogether()
     {
-        var hosts = DockerHosts.Parse($"{SwarmOne},{SwarmTwo}");
-        var usage = CreateService(string.Empty, _prefix + "-app").Collect(hosts);
+        var hosts = DockerHosts.Parse($"{SwarmOne},{SwarmTwo},{Standalone}");
+        var usage = CreateService(string.Empty).Collect(hosts);
 
         Assert.That(usage.ServerStats, Is.Not.Null);
-        Assert.That(usage.ServerStats!.Stats.Select(stat => stat.Name), Is.EqualTo(new[] { "home-app_app.1.aaa", "docker_proxy_dockerproxy.1.bbb" }));
-        Assert.That(usage.ServerStats.Stats.All(stat => stat.MemoryUsage!.Total == 16 * Gigabyte), Is.True);
+        Assert.That(usage.ServerStats!.Stats.Select(stat => stat.Name), Is.EqualTo(new[]
+        {
+            "home-app_app.1.aaa", "docker_proxy_dockerproxy.1.bbb", "sonarr_sonarr.1.ccc", "docker_proxy_dockerproxy.2.ddd", "qbittorrent"
+        }));
+        Assert.That(usage.ServerStats.Stats.All(stat => stat.MemoryUsage!.Total == 40 * Gigabyte), Is.True);
+        Assert.That(usage.ServerStats.Stats.Sum(stat => stat.MemoryUsage!.Used), Is.EqualTo(4.2 * Gigabyte).Within(1));
+
+        // CPU is each container's share of the three hosts' 10 cores together.
+        Assert.That(usage.ServerStats.Stats.Single(stat => stat.Name == "home-app_app.1.aaa").CpuUsage!.Percentage, Is.EqualTo(0.4).Within(0.001));
+        Assert.That(usage.ServerStats.Stats.Single(stat => stat.Name == "sonarr_sonarr.1.ccc").CpuUsage!.Percentage, Is.EqualTo(1.2).Within(0.001));
+        Assert.That(usage.ServerStats.Stats.Single(stat => stat.Name == "qbittorrent").CpuUsage!.Percentage, Is.EqualTo(0.1).Within(0.001));
     }
 
     [Test]
-    public void LeavesTheTopBarAloneWhenNoHostRunsHomeApp()
+    public void LeavesUnreachableHostsOutOfTheTopBarTotals()
     {
-        var usage = CreateService(string.Empty, "0123456789ab").Collect(DockerHosts.Parse(SwarmTwo));
+        var usage = CreateService("10.9.9.9").Collect(DockerHosts.Parse($"10.9.9.9,{Standalone}"));
+
+        Assert.That(usage.ServerStats, Is.Not.Null);
+        Assert.That(usage.ServerStats!.Stats.Select(stat => stat.Name), Is.EqualTo(new[] { "qbittorrent" }));
+        Assert.That(usage.ServerStats.Stats.All(stat => stat.MemoryUsage!.Total == 8 * Gigabyte), Is.True);
+    }
+
+    [Test]
+    public void LeavesTheTopBarAloneWhenNoHostIsReachable()
+    {
+        var usage = CreateService("10.9.9.9").Collect(DockerHosts.Parse("10.9.9.9"));
 
         Assert.That(usage.ServerStats, Is.Null);
     }
@@ -162,7 +181,12 @@ public class FakeDockerProxyClient : IDockerProxyClient
 
     public void AddHost(string host, string name, double memoryTotal, params FakeContainer[] containers)
     {
-        _hosts[host] = (new DockerHostInfo(name, memoryTotal), containers.ToList());
+        AddHost(host, name, memoryTotal, 4, containers);
+    }
+
+    public void AddHost(string host, string name, double memoryTotal, int cpuCount, params FakeContainer[] containers)
+    {
+        _hosts[host] = (new DockerHostInfo(name, memoryTotal, cpuCount), containers.ToList());
     }
 
     public void Advance(string containerId, ulong cpu, ulong system)

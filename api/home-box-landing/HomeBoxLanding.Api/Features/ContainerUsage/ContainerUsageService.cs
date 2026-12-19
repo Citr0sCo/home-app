@@ -10,8 +10,8 @@ namespace HomeBoxLanding.Api.Features.ContainerUsage;
 /// <summary>
 /// Reads CPU and memory for every container on every docker host entered on
 /// the settings page, through their docker socket proxies. Swarm replicas are
-/// combined into one entry per service. The host home-app runs on also feeds
-/// the top bar, in place of running `docker stats` through the host pipe.
+/// combined into one entry per service. All reachable hosts also feed the top
+/// bar together, in place of running `docker stats` through the host pipe.
 /// </summary>
 public class ContainerUsageService : DemandAwarePoller
 {
@@ -24,17 +24,14 @@ public class ContainerUsageService : DemandAwarePoller
 
     private readonly IDockerProxyClient _client;
     private readonly Func<string?> _hostsSetting;
-    private readonly Func<IReadOnlyList<string>> _localContainerIds;
 
     public ContainerUsageService(
         IDockerProxyClient? client = null,
         Func<string?>? hostsSetting = null,
-        Func<IReadOnlyList<string>>? localContainerIds = null,
         IPollingDemand? demand = null) : base(demand)
     {
         _client = client ?? new DockerProxyClient();
         _hostsSetting = hostsSetting ?? DockerHosts.ReadSetting;
-        _localContainerIds = localContainerIds ?? (() => LocalContainer.Ids);
     }
 
     private enum ServerStatsSource
@@ -47,8 +44,8 @@ public class ContainerUsageService : DemandAwarePoller
     protected override string PollerName => "Container usage";
 
     /// <summary>
-    /// True while the top bar is fed from the proxy on home-app's own host, or
-    /// may be once the first poll has found it, so the host pipe is left alone.
+    /// True while the top bar is fed from the docker proxies, or may be once
+    /// the first poll has found one, so the host pipe is left alone.
     /// </summary>
     public static bool SuppliesServerStats(string? hostsSetting)
     {
@@ -80,8 +77,7 @@ public class ContainerUsageService : DemandAwarePoller
         foreach (var id in PreviousReadings.Keys.Where(id => !seen.Contains(id)))
             PreviousReadings.TryRemove(id, out _);
 
-        var localIds = _localContainerIds();
-        var localHost = results.FirstOrDefault(result => result.Containers.Any(reading => LocalContainer.IsLocal(reading.Container, localIds)));
+        var reachable = results.Where(result => result.Status.IsReachable).ToList();
 
         var response = new ContainerUsageResponse
         {
@@ -90,7 +86,7 @@ public class ContainerUsageService : DemandAwarePoller
             Containers = Combine(results)
         };
 
-        return new CollectedUsage(response, localHost is null ? null : ToServerStats(localHost));
+        return new CollectedUsage(response, reachable.Count == 0 ? null : ToServerStats(reachable));
     }
 
     protected override void Poll()
@@ -154,7 +150,7 @@ public class ContainerUsageService : DemandAwarePoller
         {
             status.IsReachable = false;
             status.Error = exception.Message;
-            return new HostReadings(status, new DockerHostInfo(null, 0), new List<ContainerReading>());
+            return new HostReadings(status, new DockerHostInfo(null, 0, 0), new List<ContainerReading>());
         }
     }
 
@@ -242,9 +238,10 @@ public class ContainerUsageService : DemandAwarePoller
 
     /// <summary>
     /// The top bar's figures, in the shape `docker stats` produced: one entry
-    /// per container on home-app's own host.
+    /// per container on every reachable host. CPU is a share of all the hosts'
+    /// cores together, and memory is shown against all their memory together.
     /// </summary>
-    public static StatsResponse ToServerStats(HostReadings host)
+    public static StatsResponse ToServerStats(IReadOnlyList<HostReadings> hosts)
     {
         var drive = new DriveInfo(AppContext.BaseDirectory);
         var diskUsed = drive.TotalSize - drive.AvailableFreeSpace;
@@ -255,20 +252,40 @@ public class ContainerUsageService : DemandAwarePoller
             Used = diskUsed
         };
 
+        var totalMemory = hosts.Sum(host => host.Info.MemoryTotal);
+        var totalCpuCount = hosts.Sum(host => Math.Max(host.Info.CpuCount, 1));
+
         return new StatsResponse
         {
-            Stats = host.Containers.Select(reading => new StatModel
+            Stats = hosts.SelectMany(host => host.Containers.Select(reading => ToStatModel(host, reading, totalCpuCount, totalMemory, disk))).ToList()
+        };
+    }
+
+    private static StatModel ToStatModel(
+        HostReadings host,
+        ContainerReading reading,
+        int totalCpuCount,
+        double totalMemory,
+        Stat disk)
+    {
+        var cpuCount = Math.Max(host.Info.CpuCount, 1);
+
+        return new StatModel
+        {
+            Name = reading.Container.Name,
+            CpuUsage = new Stat
             {
-                Name = reading.Container.Name,
-                CpuUsage = new Stat { Percentage = reading.CpuPercentage ?? 0 },
-                MemoryUsage = new Stat
-                {
-                    Used = reading.MemoryUsed,
-                    Total = host.Info.MemoryTotal > 0 ? host.Info.MemoryTotal : reading.MemoryTotal,
-                    Percentage = reading.MemoryTotal > 0 ? Math.Round(reading.MemoryUsed / reading.MemoryTotal * 100, 2) : 0
-                },
-                DiskUsage = disk
-            }).ToList()
+                Percentage = reading.CpuPercentage.HasValue && totalCpuCount > 0
+                    ? reading.CpuPercentage.Value * cpuCount / totalCpuCount
+                    : 0
+            },
+            MemoryUsage = new Stat
+            {
+                Used = reading.MemoryUsed,
+                Total = totalMemory,
+                Percentage = totalMemory > 0 ? Math.Round(reading.MemoryUsed / totalMemory * 100, 2) : 0
+            },
+            DiskUsage = disk
         };
     }
 }

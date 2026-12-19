@@ -33,8 +33,8 @@ public class StatsService : DemandAwarePoller
 
     protected override void Poll()
     {
-        // Once docker hosts are set up, the proxy on home-app's own host feeds
-        // the top bar and the flaky host pipe is not used.
+        // Once docker hosts are set up, their proxies feed the top bar and the
+        // flaky host pipe is not used.
         if (ContainerUsageService.SuppliesServerStats(_hostsSetting()))
             return;
 

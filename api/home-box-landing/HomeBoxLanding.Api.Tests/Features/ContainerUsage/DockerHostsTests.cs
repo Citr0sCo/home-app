@@ -75,33 +75,3 @@ public class ContainerUsageCalculatorTests
         Assert.That(ContainerUsageCalculator.MemoryUsed(sample), Is.EqualTo(380));
     }
 }
-
-[TestFixture]
-public class LocalContainerTests
-{
-    private const string Id = "ddc7d23b1491fe768a653194f3a49496a87c10691b76d03a760e6722c2b54143";
-
-    [Test]
-    public void FindsTheContainerIdInTheMountTable()
-    {
-        var mountInfo = $"1234 1200 8:1 /var/lib/docker/containers/{Id}/hostname /etc/hostname rw,relatime - ext4 /dev/sda1 rw";
-
-        Assert.That(LocalContainer.Find("home-app", mountInfo, null), Is.EqualTo(new[] { Id }));
-    }
-
-    [Test]
-    public void UsesTheHostnameWhenDockerNamedTheContainerAfterItsId()
-    {
-        Assert.That(LocalContainer.Find("ddc7d23b1491", null, null), Is.EqualTo(new[] { "ddc7d23b1491" }));
-        Assert.That(LocalContainer.Find("my-laptop", null, null), Is.Empty);
-    }
-
-    [Test]
-    public void MatchesAContainerByTheStartOfItsId()
-    {
-        var container = new DockerContainer(Id, "home-app_app.1.abc", "home-app_app", "home-app");
-
-        Assert.That(LocalContainer.IsLocal(container, new[] { "ddc7d23b1491" }), Is.True);
-        Assert.That(LocalContainer.IsLocal(container, new[] { "0123456789ab" }), Is.False);
-    }
-}
