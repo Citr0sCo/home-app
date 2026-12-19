@@ -17,6 +17,7 @@ public class SettingsService
         new() { Key = "readarrApiKey", EnvironmentVariable = "ASPNETCORE_READARR_API_KEY", Label = "Readarr API key", Description = "API key used by the Readarr widget.", IsSecret = true },
         new() { Key = "piHoleApiKey", EnvironmentVariable = "ASPNETCORE_PIHOLE_API_KEY", Label = "Pi-hole API key", Description = "Password or API key used by the Pi-hole widget.", IsSecret = true },
         new() { Key = "uptimeKumaApiKey", EnvironmentVariable = "ASPNETCORE_UPTIME_KUMA_API_KEY", Label = "Uptime Kuma API key", Description = "API key used to authenticate with Uptime Kuma metrics.", IsSecret = true },
+        new() { Key = "soulseekApiKey", EnvironmentVariable = "ASPNETCORE_SOULSEEK_API_KEY", Label = "Soulseek API key", Description = "API key configured in slskd (sent as X-API-Key) used by the Soulseek widget to read transfer history over the last 30 days.", IsSecret = true },
         new() { Key = "fuelFinderClientId", EnvironmentVariable = "ASPNETCORE_FUEL_FINDER_CLIENT_ID", Label = "Fuel Finder client ID", Description = "Client ID used to retrieve UK fuel prices.", IsSecret = true },
         new() { Key = "fuelFinderClientSecret", EnvironmentVariable = "ASPNETCORE_FUEL_FINDER_CLIENT_SECRET", Label = "Fuel Finder client secret", Description = "Client secret used to retrieve UK fuel prices.", IsSecret = true },
         new() { Key = "updateScriptRoot", EnvironmentVariable = "ASPNETCORE_UPDATE_SCRIPT_ROOT", Label = "Update script root", Description = "Host path containing the Docker update script.", IsSecret = false },
