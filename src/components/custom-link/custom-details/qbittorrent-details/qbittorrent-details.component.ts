@@ -1,5 +1,6 @@
 import { Component, Input, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
 import { finalize, Subject, takeUntil } from 'rxjs';
+import { formatBytes } from '../../../../core/byte-format';
 import { ILink } from '../../../../services/link-service/types/link.type';
 import { QBitTorrentService } from '../../../../services/qbittorrent-service/qbittorrent.service';
 import { IQBitTorrentStats } from '../../../../services/qbittorrent-service/types/qbittorrent-stats.type';
@@ -16,8 +17,8 @@ export class QBitTorrentDetailsComponent implements OnInit, OnDestroy {
     public item: ILink | null = null;
 
     public stats: WritableSignal<IQBitTorrentStats | null> = signal<IQBitTorrentStats | null>(null);
-    public formattedUploadRate: WritableSignal<string> = signal<string>('0 B/s');
-    public formattedDownloadRate: WritableSignal<string> = signal<string>('0 B/s');
+    public formattedDownloadedLast30Days: WritableSignal<string> = signal<string>('0 B');
+    public formattedUploadedLast30Days: WritableSignal<string> = signal<string>('0 B');
     public isLoading: WritableSignal<boolean> = signal<boolean>(true);
 
     private readonly _destroy: Subject<void> = new Subject();
@@ -63,19 +64,7 @@ export class QBitTorrentDetailsComponent implements OnInit, OnDestroy {
 
     private updateStats(stats: IQBitTorrentStats): void {
         this.stats.set(stats);
-        this.formattedUploadRate.set(this.formatBytesPerSecond(stats.uploadRate));
-        this.formattedDownloadRate.set(this.formatBytesPerSecond(stats.downloadRate));
-    }
-
-    private formatBytesPerSecond(bytesPerSecond: number): string {
-        if (bytesPerSecond < 1024) {
-            return `${bytesPerSecond} B/s`;
-        }
-
-        const units = ['kB/s', 'MB/s', 'GB/s'];
-        const unitIndex = Math.min(Math.floor(Math.log(bytesPerSecond) / Math.log(1024)), units.length) - 1;
-        const value = bytesPerSecond / Math.pow(1024, unitIndex + 1);
-
-        return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unitIndex]}`;
+        this.formattedDownloadedLast30Days.set(formatBytes(stats.downloadedLast30Days));
+        this.formattedUploadedLast30Days.set(formatBytes(stats.uploadedLast30Days));
     }
 }

@@ -4,4 +4,6 @@ export interface IQBitTorrentStats {
     uploadRate: number;
     downloadRate: number;
     totalLeeches: number;
+    downloadedLast30Days: number;
+    uploadedLast30Days: number;
 }

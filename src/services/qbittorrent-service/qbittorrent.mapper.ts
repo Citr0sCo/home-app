@@ -8,7 +8,9 @@ export class QBitTorrentMapper {
             totalTorrents: payload.TotalTorrents ?? 0,
             uploadRate: payload.UploadRate ?? 0,
             downloadRate: payload.DownloadRate ?? 0,
-            totalLeeches: payload.TotalLeeches ?? 0
+            totalLeeches: payload.TotalLeeches ?? 0,
+            downloadedLast30Days: payload.DownloadedLast30Days ?? 0,
+            uploadedLast30Days: payload.UploadedLast30Days ?? 0
         };
     }
 

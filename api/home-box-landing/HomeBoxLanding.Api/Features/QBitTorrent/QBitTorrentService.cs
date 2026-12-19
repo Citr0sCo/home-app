@@ -35,7 +35,31 @@ public class QBitTorrentService : DemandAwarePoller
         stats.DownloadRate = torrents.Sum(torrent => torrent["dlspeed"]?.Value<long>() ?? 0);
         stats.TotalLeeches = torrents.Sum(torrent => torrent["num_leechs"]?.Value<int>() ?? 0);
 
+        var last30Days = GetLast30DaysTotals(torrents, DateTime.UtcNow);
+        stats.DownloadedLast30Days = last30Days.Downloaded;
+        stats.UploadedLast30Days = last30Days.Uploaded;
+
         return stats;
+    }
+
+    public static (long Downloaded, long Uploaded) GetLast30DaysTotals(JArray torrents, DateTime now)
+    {
+        var cutoff = new DateTimeOffset(now.ToUniversalTime()).AddDays(-30).ToUnixTimeSeconds();
+        long downloaded = 0;
+        long uploaded = 0;
+
+        foreach (var torrent in torrents.OfType<JObject>())
+        {
+            var addedOn = torrent["added_on"]?.Value<long?>() ?? 0;
+
+            if (addedOn <= 0 || addedOn < cutoff)
+                continue;
+
+            downloaded += torrent["downloaded"]?.Value<long>() ?? 0;
+            uploaded += torrent["uploaded"]?.Value<long>() ?? 0;
+        }
+
+        return (downloaded, uploaded);
     }
 
     protected override string PollerName => "qBittorrent";
@@ -75,7 +99,9 @@ public class QBitTorrentService : DemandAwarePoller
                         TotalTorrents = x.TotalTorrents,
                         UploadRate = x.UploadRate,
                         DownloadRate = x.DownloadRate,
-                        TotalLeeches = x.TotalLeeches
+                        TotalLeeches = x.TotalLeeches,
+                        DownloadedLast30Days = x.DownloadedLast30Days,
+                        UploadedLast30Days = x.UploadedLast30Days
                     }).ToList()
                 }
             }
