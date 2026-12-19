@@ -14,11 +14,9 @@ export class TautulliService {
     private readonly _repository: TautulliRepository;
     private readonly _webSocketService: WebSocketService;
 
-    constructor(
-        repository: TautulliRepository,
-        webSocketService: WebSocketService = WebSocketService.instance()) {
+    constructor(repository: TautulliRepository) {
         this._repository = repository;
-        this._webSocketService = webSocketService;
+        this._webSocketService = WebSocketService.instance();
     }
 
     public ngOnInit(): void {

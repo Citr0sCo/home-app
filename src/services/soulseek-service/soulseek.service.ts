@@ -14,11 +14,9 @@ export class SoulseekService {
     private readonly _repository: SoulseekRepository;
     private readonly _webSocketService: WebSocketService;
 
-    constructor(
-        repository: SoulseekRepository,
-        webSocketService: WebSocketService = WebSocketService.instance()) {
+    constructor(repository: SoulseekRepository) {
         this._repository = repository;
-        this._webSocketService = webSocketService;
+        this._webSocketService = WebSocketService.instance();
     }
 
     public ngOnInit(): void {
