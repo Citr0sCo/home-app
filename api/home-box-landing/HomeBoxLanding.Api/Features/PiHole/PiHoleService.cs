@@ -63,7 +63,7 @@ public class PiHoleService : DemandAwarePoller
 
     private string? Authenticate(string baseUrl)
     {
-        var apiKey = SettingsService.ResolveValue("ASPNETCORE_PIHOLE_API_KEY");
+        var apiKey = SettingsService.ResolveValue("piHoleApiKey");
 
         var request = new PiHoleAuthenticateRequest()
         {

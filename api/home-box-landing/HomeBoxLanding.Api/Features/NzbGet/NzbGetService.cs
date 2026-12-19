@@ -29,8 +29,8 @@ public class NzbGetService : DemandAwarePoller
 
         var scheme = link.IsSecure ? "https" : "http";
         var baseUrl = $"{scheme}://{link.Host}:{link.Port}";
-        var username = SettingsService.ResolveValue("ASPNETCORE_NZBGET_USERNAME");
-        var password = SettingsService.ResolveValue("ASPNETCORE_NZBGET_PASSWORD");
+        var username = SettingsService.ResolveValue("nzbgetUsername");
+        var password = SettingsService.ResolveValue("nzbgetPassword");
 
         using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
 

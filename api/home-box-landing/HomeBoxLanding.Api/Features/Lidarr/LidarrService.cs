@@ -50,7 +50,7 @@ public class LidarrService : DemandAwarePoller
     {
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(20);
-        var result = httpClient.GetAsync($"{link.Url}api/v1/artist?apiKey={SettingsService.ResolveValue("ASPNETCORE_LIDARR_API_KEY")}").Result;
+        var result = httpClient.GetAsync($"{link.Url}api/v1/artist?apiKey={SettingsService.ResolveValue("lidarrApiKey")}").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         List<LidarrTrack>? parsedResponse;
@@ -71,7 +71,7 @@ public class LidarrService : DemandAwarePoller
     {
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(20);
-        var result = httpClient.GetAsync($"{link.Url}api/v1/queue?apiKey={SettingsService.ResolveValue("ASPNETCORE_LIDARR_API_KEY")}").Result;
+        var result = httpClient.GetAsync($"{link.Url}api/v1/queue?apiKey={SettingsService.ResolveValue("lidarrApiKey")}").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         LidarrQueue? parsedResponse;
@@ -92,7 +92,7 @@ public class LidarrService : DemandAwarePoller
     {
         var httpClient = new HttpClient();
         httpClient.Timeout = TimeSpan.FromSeconds(20);
-        var result = httpClient.GetAsync($"{link.Url}api/v1/health?apiKey={SettingsService.ResolveValue("ASPNETCORE_LIDARR_API_KEY")}").Result;
+        var result = httpClient.GetAsync($"{link.Url}api/v1/health?apiKey={SettingsService.ResolveValue("lidarrApiKey")}").Result;
         var response = result.Content.ReadAsStringAsync().Result;
 
         List<LidarrHealth>? parsedResponse;

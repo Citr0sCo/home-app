@@ -19,8 +19,8 @@ public class ConfigsController : ControllerBase
     {
         return new GetAllConfigsResponse
         {
-            WeatherApiKey = _settingsService.Resolve("ASPNETCORE_WEATHER_API_KEY"),
-            MapsApiKey = _settingsService.Resolve("ASPNETCORE_MAPS_API_KEY")
+            WeatherApiKey = _settingsService.Resolve("weatherApiKey"),
+            MapsApiKey = _settingsService.Resolve("mapsApiKey")
         };
     }
 

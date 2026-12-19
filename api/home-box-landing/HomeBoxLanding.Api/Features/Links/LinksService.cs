@@ -21,13 +21,13 @@ public class LinksService
         _linkLastAccessRepository = linkLastAccessRepository ?? new LinkLastAccessRepository();
 
         _minioClient = new MinioClient()
-            .WithEndpoint(SettingsService.ResolveValue("ASPNETCORE_MINIO_ENDPOINT"))
-            .WithCredentials(SettingsService.ResolveValue("ASPNETCORE_MINIO_ACCESS_KEY"), SettingsService.ResolveValue("ASPNETCORE_MINIO_SECRET_KEY"))
+            .WithEndpoint(SettingsService.ResolveValue("minioEndpoint"))
+            .WithCredentials(SettingsService.ResolveValue("minioAccessKey"), SettingsService.ResolveValue("minioSecretKey"))
             .WithSSL()
             .Build();
 
-        _cdnUrl = SettingsService.ResolveValue("ASPNETCORE_MINIO_CDN_URL");
-        _bucketName = SettingsService.ResolveValue("ASPNETCORE_MINIO_BUCKET_NAME");
+        _cdnUrl = SettingsService.ResolveValue("minioCdnUrl");
+        _bucketName = SettingsService.ResolveValue("minioBucketName");
     }
 
     public LinksResponse GetAllLinks()
