@@ -35,7 +35,7 @@
     "zone.js": "~0.16.4"
   },
   "devDependencies": {
-    "@angular-eslint/eslint-plugin": "^22.8.0",
+    "@angular-eslint/eslint-plugin": "^22.9.0",
     "@angular/build": "^22.3.2",
     "@angular/cli": "~22.3.2",
     "@angular/compiler-cli": "^22.3.4",
