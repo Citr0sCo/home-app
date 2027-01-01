@@ -41,26 +41,26 @@
     ora "10.0.0"
     rxjs "7.8.2"
 
-"@angular-eslint/bundled-angular-compiler@22.9.0":
-  version "22.9.0"
-  resolved "https://registry.yarnpkg.com/@angular-eslint/bundled-angular-compiler/-/bundled-angular-compiler-22.9.0.tgz#2376134b8e63615dd6d56bc36906d64dd110287a"
-  integrity sha512-v9izdZzAFcxRVw4hpeR9Zj+SK8re2e/wzJGIdqjZhgYMGFAIFHhCslwLudWQKqADJGHRxMsJjm5EU/XBfWnRMQ==
+"@angular-eslint/bundled-angular-compiler@22.9.1":
+  version "22.9.1"
+  resolved "https://registry.yarnpkg.com/@angular-eslint/bundled-angular-compiler/-/bundled-angular-compiler-22.9.1.tgz#568413a8981e4885ed7615dc18cdc3b3bc8df6ae"
+  integrity sha512-JxSuLFbwKWXatxLtPI8Y6haG/pQl0naktso7M5xmCkFLmYFgdbfkwYfKRB774HZZCwXUoMxRiMA6JgKgCzuDvw==
 
-"@angular-eslint/eslint-plugin@^22.9.0":
-  version "22.9.0"
-  resolved "https://registry.yarnpkg.com/@angular-eslint/eslint-plugin/-/eslint-plugin-22.9.0.tgz#41e49ed4143e9b3f0b2041618d23652440748e11"
-  integrity sha512-ukf+ES0gxD4td8ZDPDBJVHfPlt+vYF71Ct+mx7OVH3ezMmEnQaLM33vaVRy35P3KefVsNoDQzlhyHd84/AMa9A==
+"@angular-eslint/eslint-plugin@^22.9.1":
+  version "22.9.1"
+  resolved "https://registry.yarnpkg.com/@angular-eslint/eslint-plugin/-/eslint-plugin-22.9.1.tgz#7cb8aec10eec8bfbc28bcd1d025f888af576c632"
+  integrity sha512-6IhzsVlcfLcqxXg21O/u9pkvh/FUzRi8nkbhZLY8W2i9bAXBoOkj3pEDETFGRIssx4+Q4NR+vu6XtxxABz4p4A==
   dependencies:
-    "@angular-eslint/bundled-angular-compiler" "22.9.0"
-    "@angular-eslint/utils" "22.9.0"
+    "@angular-eslint/bundled-angular-compiler" "22.9.1"
+    "@angular-eslint/utils" "22.9.1"
     ts-api-utils "^2.1.0"
 
-"@angular-eslint/utils@22.9.0":
-  version "22.9.0"
-  resolved "https://registry.yarnpkg.com/@angular-eslint/utils/-/utils-22.9.0.tgz#b8ce0cbf989c01ab68a92753d8244a75c4cd00ff"
-  integrity sha512-HQYJO1lP393HW2gdv/f+vhRZBW1KnAMQZVPVttfhwilHr+wSt6XQdH3MULJdNnJAfQqBj1bR/5zVHCXWDm74TA==
+"@angular-eslint/utils@22.9.1":
+  version "22.9.1"
+  resolved "https://registry.yarnpkg.com/@angular-eslint/utils/-/utils-22.9.1.tgz#3f003338ff046a378a0a8f653e125cd4c978667c"
+  integrity sha512-hgvFWDsXT8+gPPho9BpbfTZcFwA6RukSF9ytzaQOLtCyRMz439nw8iE7kFHtbczSTsbwsZD7knjiIRzBs4ciVQ==
   dependencies:
-    "@angular-eslint/bundled-angular-compiler" "22.9.0"
+    "@angular-eslint/bundled-angular-compiler" "22.9.1"
 
 "@angular/animations@^22.3.3":
   version "22.3.4"
